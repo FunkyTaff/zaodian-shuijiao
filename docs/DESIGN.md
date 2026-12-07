@@ -167,8 +167,9 @@ stateDiagram-v2
 
 ### 4.3 电源管理、系统音量同步与进程保护
 - **开机自启与托盘常驻**：通过 Electron `app.setLoginItemSettings` 支持开机静默驻留系统托盘；点击主窗口关闭按钮默认最小化到托盘。
-- **系统音量原生双向同步（Core Audio COM）**：在 `win-lock-helper` 中直接通过 Windows 内置 Core Audio COM 接口（`IMMDeviceEnumerator` + `IAudioEndpointVolume` + `IAudioEndpointVolumeCallback`）实现零额外依赖的系统主音量读写、静音切换与变更事件实时推送（无须 `node-gyp` 或第三方命令行工具）。
-- **一键休眠 / 锁屏**：通过 `win-lock-helper` 调用 Win32 `SetSuspendState(false, false, false)`（睡眠）或 `LockWorkStation()`（系统锁屏）。
+- **系统音量原生双向同步（Core Audio COM）**：在 `WinLockHelper` 中直接通过 Windows 内置 Core Audio COM 接口（`IMMDeviceEnumerator` + `IAudioEndpointVolume` + `IAudioEndpointVolumeCallback`）实现零额外依赖的系统主音量读写、静音切换与变更事件实时推送（无须 `node-gyp` 或第三方命令行工具）。
+- **主/副屏任务栏显隐**：进入锁屏时隐藏 `Shell_TrayWnd` 与 `Shell_SecondaryTrayWnd`，退出锁屏或主进程异常断开时由看门狗自动恢复显示。
+- **一键睡眠 / 休眠 / 关机 / 系统锁屏**：通过 `WinLockHelper` 调用 Win32 `SetSuspendState(false, false, false)`（睡眠）、`SetSuspendState(true, false, false)`（休眠）、`shutdown.exe /s /t 0`（二次确认关机）或 `LockWorkStation()`（系统锁屏）。
 - **异常强杀记录**：进入锁屏态时在本地写入 `active_session.lock` 心跳状态；若被任务管理器强杀，下次启动检测到未正常闭环的夜间会话，自动记入账本为「中断/强退」，不做流氓守护进程复活（避免烦人或被杀毒误报），用真实记录形成心理约束。
 
 ---
@@ -234,6 +235,6 @@ stateDiagram-v2
 4. **Milestone 4：清醒拷问、贪睡闭环与 Win32 平衡锁屏**
    - 拷问页（禁粘贴、真实数据横幅、随机抽题）、贪睡阶梯配置与二次锁屏承诺追问。
    - `native-win` C# 键盘钩子辅助程序（含管道断开自解看门狗）+ 隐藏紧急逃生口 + `powerMonitor` 次日静置结算。
-5. **Milestone 5：白天可测的「模拟演练模式」与打包**
-   - 在设置页提供**演练/调试模式**（可把 30/10/5 分钟与 5 分钟冷静期压缩为秒级，或一键跳转到任意阶段），让你在白天就能完整体验整套锁屏、拷问、贪睡和次日结算流程，无需熬夜测试。
-   - 打包为 Windows 本地可安装/免安装版本并验证开机自启。
+5. **Milestone 5：白天 1:1 完整演练模式与免安装发版**
+   - 在主面板提供 **1:1 完整演练模式**（真实时长、真实引导音频、真实拷问门槛，不污染正式账本且随时可退出），方便白天完整验证夜间流程是否有效。
+   - 通过 `electron-builder` 与 GitHub Actions 自动打包为 Windows 免安装便携版 `.exe` 与绿色文件夹版 `.zip`。

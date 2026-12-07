@@ -54,7 +54,7 @@
 │   ├── preload/                # 安全 IPC Bridge
 │   ├── renderer/               # 极简暗夜 React UI + 双轨淡入淡出音频引擎
 │   └── native-win/             # .NET 10 C# 辅助模块（WH_KEYBOARD_LL + 任务栏显隐 + Core Audio COM + 电源 API）
-└── 启动早点睡觉.bat             # Windows 本地一键启动脚本
+└── package.json                # npm workspaces 配置
 ```
 
 ---
