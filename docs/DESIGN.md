@@ -74,15 +74,26 @@ stateDiagram-v2
 1. **阶段一：思维卸载（默认前 60 秒，可提前跳过进入呼吸）**
    - 屏幕中央展示极简「灵感投递箱」输入框。
    - 输入内容实时持久化为本地 Markdown（如 `inspirations/YYYY-MM-DD.md`）并写入数据库，次日可一键在默认编辑器或主界面查看，彻底消除“解开电脑记一下”的理由。
-2. **阶段二：神经降频（后 240 秒）**
+2. **阶段二：神经降频（后 240 秒，长语音自动完整播完）**
    - 极简低亮度视觉呼吸环（默认 `吸气 4s - 屏息 4s - 呼气 6s` 节拍，可调）。
-   - 柔和呼吸引导音（语音/轻缓节拍提示音 + 可选环境白噪音），自动同步并调节系统音量到预设的「冷静期舒适音量」。
-3. **锁屏内系统音量微控件（常驻角落）**
-   - 因全屏锁屏遮挡系统任务栏，锁屏界面右上角常驻极简 **系统音量滑块 + 一键静音按钮**，与 Windows 主音量实时双向同步，方便随时调节引导音量或立刻静音。
-4. **冷静期终点（关键防破功 + 自动静音 + 定时休眠）**
-   - 5 分钟走完后**不会自动解锁**。
-   - 若开启「冷静期结束自动静音」（默认开启），倒计时归零瞬间自动将系统主音量设为静音，避免入睡后电脑后台弹窗提示音吵醒。
-   - 界面转为「晚安着陆态」：提供 **「立刻休眠电脑」**、**「锁定 Windows」**、**「保持静音锁屏去睡」**，以及面向后台未跑完 AI/编译任务的 **「定时自动休眠（15/30/60/90 分钟或自定义）」**——开启定时休眠后立刻进入静音锁屏并启用 `powerSaveBlocker` 防止系统提前休眠，待后台任务跑完到点后自动释放并触发 Windows 休眠；下方保留低调的「仍有急事，申请退出锁屏」入口（依然需要走清醒拷问）。
+   - 内置 3 套离线音频 + 自定义本地音频导入：
+     - UCLA 正念官方普通话《呼吸引导》（5 分 33 秒）
+     - UCLA 正念官方普通话《身体扫描放松》（4 分 09 秒）
+     - 萨蒂《吉诺佩蒂第一号》公共领域钢琴轻音乐（3 分 03 秒循环）
+     - 极简合成呼吸提示音 / 自定义本地音频（MP3/OGG/WAV/M4A/FLAC）
+   - 播放中文语音引导时底层自动叠加低音量钢琴轻音乐铺底，语音静默留白或结束后平滑渐强续接，绝不戛然而止；且冷静期通过锚定 `coolingEndsAt` 自动适配长语音完整时长（切换曲目绝不回缩跳过冷静期），结束后平滑淡出再自动静音。
+3. **全程常驻「灵感投递箱」与系统音量微控件**
+   - **全程常驻灵感盒子**：除阶段一中央展示外，在呼吸引导、晚安着陆、贪睡追问、静置监控的全程左下角均常驻低调「灵感投递箱」按钮，随时点开记录突发灵感不中断音频（Android 端亦强制保留此能力）。
+   - **右上角系统音量条**：常驻极简系统音量滑块 + 一键静音按钮，与 Windows 主音量实时双向同步。
+4. **冷静期终点（关键防破功 + 自动静音 + 睡眠/休眠/关机 + 定时电源护航）**
+   - 冷静期走完后**不会自动解锁**；若开启「冷静期结束自动静音」（默认开启），自动将系统主音量设为静音。
+   - 界面转为「晚安着陆态」，明确区分三种电源状态并提供：
+     - **立刻睡眠（Sleep）**：低功耗待机，次日 1–2 秒秒醒并保留全部窗口；
+     - **休眠断电（Hibernate）**：内存写盘后彻底断电零耗电，次日开机恢复全部窗口；
+     - **保持静音锁屏 / 锁定 Windows**；
+     - **彻底关机（Shutdown，带二次确认防误触）**；
+     - **后台任务定时电源护航**：面向未跑完的 AI / 构建任务，支持 `15/30/60/90 分钟` 或自定义时长后自动执行「睡眠 / 休眠 / 关机」；倒计时期间启用 `powerSaveBlocker` 防止系统提前中断任务，到点自动释放并执行。
+   - 下方保留低调的「仍有急事，申请退出锁屏」入口（依然需要走清醒拷问）。
 
 ### 3.4 清醒拷问机制（高摩擦解锁障碍）
 当用户在冷静期内、冷静期后或二次锁屏时点击「申请退出锁屏」，进入拷问页：
@@ -149,8 +160,8 @@ stateDiagram-v2
 
 ### 4.1 多屏全屏覆盖
 - 主进程使用 Electron `screen.getAllDisplays()` 获取所有显示器边界，为每个显示器创建独立的无边框全屏 `BrowserWindow`：
-  - `fullscreen: true`、`frame: false`、`skipTaskbar: true`、`closable: false`、`minimizable: false`、`movable: false`、`resizable: false`。
-  - `setAlwaysOnTop(true, 'screen-saver')` 置顶至最高系统层。
+  - `fullscreen: true`、`kiosk: true`、`frame: false`、`skipTaskbar: true`、`closable: false`、`minimizable: false`、`movable: false`、`resizable: true`（Windows 11 下须保持 `resizable: true` 以免窗口被系统限制在任务栏上方）。
+  - `setAlwaysOnTop(true, 'screen-saver', 1)` 置顶至最高系统层，并配合 `WinLockHelper` 隐藏主/副屏任务栏，实现 100% 全屏覆盖。
   - 监听 `display-added` / `display-removed` / `display-metrics-changed`，插拔显示器时动态同步补齐锁屏窗口。
   - 屏蔽窗口内 `before-input-event` 中的 `Alt+F4`、`Ctrl+W`、`F11`、`Escape`、`Ctrl+R`、`F12`（非开发模式）。
 
@@ -203,10 +214,23 @@ stateDiagram-v2
 └── package.json                   # npm workspaces 配置
 ```
 
-### 未来双端联动预留（Windows + Android）
-`packages/core` 的所有夜间会话状态（`LOCKING` / `SNOOZING` / `SLEEPING`）和灵感条目都设计为带时间戳与设备 ID 的标准事件结构。未来开发安卓端时，只需接入轻量同步层（局域网同步或自建/云端同步），即可实现：
-- **跨端门禁联动**：PC 到点锁屏后，手机端同步进入深夜门禁，防止“关了电脑躺床上刷手机”。
-- **灵感双向汇总**：躺床上在手机端随手记的灵感，次日早上直接出现在电脑端「灵感投递箱」里。
+### 下一阶段：Android 端对接与复用清单
+Windows V1.0 已于 GitHub `v1.0.0` 正式交付。启动 `apps/android` 开发时，以下核心资产与契约已全部就绪：
+
+1. **可直接复用的核心逻辑（`packages/core`）**：
+   - `resolveNightSchedule` / `canModifyTonightOverride`（入睡倒推 1 小时、工作日/周末与 30m 临阵锁定）
+   - `tickNightSession` / `computeCoolingProgress` / `adjustCoolingForTrackSwitch`（完整夜间状态机与音频时长锚定）
+   - `validateInterrogationAnswer` / `pickInterrogationQuestions` / `IGatekeeperProvider`（清醒拷问防灌水与未来 AI 门卫接口）
+   - `getSnoozeTierPolicy` / `validateSnoozeCommitment`（阶梯贪睡与单任务承诺）
+   - `planAudioOnEnterCooling` / `planAudioOnSleepReady` / `planAudioOnWakeOrExit` / `ISystemAudioBridge`（冷静期音量 / 入睡静音 / 次日恢复策略）
+   - `settleNightSession` / `computeLedgerStats` / `IAppRepository` / `SyncEvent`（睡眠账本、连熬警告与双端事件同步模型）
+2. **共享音频资源**：
+   - 现有 3 套离线音频（`mandarin-breathing.mp3`、`mandarin-bodyscan.mp3`、`piano-gymnopedie.ogg`）位于 `apps/desktop/renderer/public/audio/`，开发 Android 端时可复用同一套音频与双轨钢琴铺底体验。
+3. **Android 原生层核心能力映射**：
+   - **锁屏覆盖与防逃逸**：`SYSTEM_ALERT_WINDOW` 全屏悬浮窗 + `AccessibilityService`（或 `UsageStatsManager`）监测切出高上头 App 时自动拉回锁屏；保留拨号/紧急呼叫兜底。
+   - **音量与静音自动化**：对接 `AudioManager`（`STREAM_MUSIC` 引导音量调节）与 `NotificationManager`（睡后自动勿扰/静音、次日恢复）。
+   - **全程常驻灵感投递箱**：锁屏任意阶段保留常驻灵感输入（后续可加语音转文字极速记录），并通过 `SyncEvent` 与 Windows 端双向汇总。
+   - **保活与静置验收**：前台通知服务（Foreground Service）+ `BroadcastReceiver` 监听息屏/亮屏时间，次日亮屏自动结算。
 
 ---
 
@@ -221,20 +245,16 @@ stateDiagram-v2
 
 ---
 
-## 7. V1.0 开发里程碑与验证策略
+## 7. 开发里程碑与当前进度
 
-1. **Milestone 1：工程底座与 Core 状态机**
-   - 初始化 npm workspaces（`packages/core` + `apps/desktop`）。
-   - 完成倒推调度、完整夜间状态机、防敷衍校验、贪睡阶梯规则、睡眠账本计算及全套单元测试。
-2. **Milestone 2：桌面端主面板与托盘常驻**
-   - Electron + Vite + React + Tailwind 暗夜极简 UI。
-   - 作息设置、题库管理、灵感投递箱（支持导出/本地 Markdown）、睡眠账本日历与连续熬夜面板。
-3. **Milestone 3：三段预警与多屏 5 分钟冷静期**
-   - 30/10/5 分钟分层浮窗与屏幕边缘暖色滤镜。
-   - 多显示器全屏冷静期：1 分钟灵感投递 + 4 分钟呼吸环 + 完成后保持锁屏/一键休眠。
-4. **Milestone 4：清醒拷问、贪睡闭环与 Win32 平衡锁屏**
-   - 拷问页（禁粘贴、真实数据横幅、随机抽题）、贪睡阶梯配置与二次锁屏承诺追问。
-   - `native-win` C# 键盘钩子辅助程序（含管道断开自解看门狗）+ 隐藏紧急逃生口 + `powerMonitor` 次日静置结算。
-5. **Milestone 5：白天 1:1 完整演练模式与免安装发版**
-   - 在主面板提供 **1:1 完整演练模式**（真实时长、真实引导音频、真实拷问门槛，不污染正式账本且随时可退出），方便白天完整验证夜间流程是否有效。
-   - 通过 `electron-builder` 与 GitHub Actions 自动打包为 Windows 免安装便携版 `.exe` 与绿色文件夹版 `.zip`。
+### Windows V1.0（已完成 · 已发布 GitHub Release `v1.0.0`）
+- [x] **Milestone 1：工程底座与 Core 状态机** — npm workspaces、`packages/core` 全模块及 13 项单元测试通过。
+- [x] **Milestone 2：桌面端主面板与托盘常驻** — Electron + Vite + React + Tailwind 极简暗夜 UI、睡眠账本日历、灵感 Markdown 投递箱、题库与偏好设置。
+- [x] **Milestone 3：三段预警与多屏冷静期** — 30/10/5m 分层浮窗与边缘暖色滤镜、多屏全屏冷静期、内置中文呼吸引导/身体扫描 + 萨蒂钢琴双轨铺底 + 自定义本地音频、全程常驻灵感投递箱。
+- [x] **Milestone 4：清醒拷问、阶梯贪睡与 Windows 平衡锁护** — 拷问页（禁粘贴/防灌水/连熬冲击）、阶梯贪睡与单任务承诺回放、`WinLockHelper`（`WH_KEYBOARD_LL` + 任务栏显隐 + Core Audio 双向音量同步 + 睡眠/休眠/关机 API + 管道与父进程看门狗）、`powerSaveBlocker` 后台任务定时护航、次日静置结算。
+- [x] **Milestone 5：白天 1:1 完整演练模式与免安装发版** — 1:1 真实体验演练模式、GitHub Actions CI & Windows 自动发版工作流，已输出免安装便携版 `.exe` 与绿色版 `.zip`。
+
+### 下一阶段规划
+- [ ] **Android V1.0**：新建 `apps/android`，复用 `packages/core` 状态机与音频策略，落地 Android 悬浮锁屏、应用拦截、音量/勿扰联动、全程灵感投递箱与基础睡眠账本。
+- [ ] **PC ↔ Android 双端联动**：基于 `SyncEvent` 协议实现电脑锁屏触发手机门禁、手机灵感次日同步回电脑。
+- [ ] **V1.5 / V2.0**：接入 `IGatekeeperProvider` AI 门卫辩论审核；基于预留 `settlementTier` 上线次日开盲盒无痛养成。
