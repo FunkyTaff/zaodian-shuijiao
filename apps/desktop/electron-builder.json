@@ -1,0 +1,43 @@
+{
+  "appId": "com.zaodian.shuijiao",
+  "productName": "早点睡觉",
+  "electronVersion": "35.7.5",
+  "electronDist": "../../node_modules/electron/dist",
+  "directories": {
+    "output": "release",
+    "buildResources": "build"
+  },
+  "asar": true,
+  "npmRebuild": false,
+  "nodeGypRebuild": false,
+  "files": [
+    "dist-electron/**/*",
+    "dist-renderer/**/*",
+    "package.json",
+    "!node_modules/**"
+  ],
+  "extraResources": [
+    {
+      "from": "native-win/bin/Release/net10.0-windows",
+      "to": "native-win",
+      "filter": ["**/*", "!**/*.pdb"]
+    }
+  ],
+  "win": {
+    "icon": "build/icon.ico",
+    "requestedExecutionLevel": "asInvoker",
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      },
+      {
+        "target": "dir",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "portable": {
+    "artifactName": "早点睡觉-${version}-免安装便携版.exe"
+  }
+}

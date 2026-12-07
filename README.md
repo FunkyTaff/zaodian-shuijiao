@@ -1,0 +1,101 @@
+# 早点睡觉（Zaodian Shuijiao）
+
+面向深夜高频创作与 AI 心流人群的 **Windows 极简暗夜防熬夜锁屏工具**（核心逻辑与数据协议完全跨端解耦，后续拓展至 Android 端）。
+
+不追求“绝对越不了狱的电子牢笼”，而是通过 **倒推三段预警 → 5 分钟冷静期（灵感卸载 + 中文正念呼吸引导 + 轻音乐铺底）→ 清醒拷问 → 闹钟式阶梯贪睡与单任务承诺 → 睡眠账本与次日静置结算**，打断深夜“再跑一轮就睡”的成瘾循环，防止连续熬夜直至生病。
+
+👉 **免安装直接下载**：前往 [GitHub Releases](https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest) 下载 Windows 便携版 `.exe` 或绿色解压版 `.zip`（无需安装、无需管理员权限、不修改系统注册表）。
+
+完整产品与跨端架构设计文档见 [docs/DESIGN.md](./docs/DESIGN.md)。
+
+---
+
+## 核心特性
+
+- **目标入睡时间倒推（默认提前 1 小时）**：设置工作日 / 周末目标入睡时间与睡前缓冲时长，自动倒推关电脑时间；进入 30 分钟预警窗口后自动锁定当晚时间表，防止临阵改表。
+- **三段式非侵入预警**：
+  - 剩余 30 分钟：屏幕边缘极轻暖色滤镜 + 角落轻提示（停止开新坑）。
+  - 剩余 10 分钟：右下角交互卡片，内置快捷灵感框（`Ctrl+Enter` 直接存盘）。
+  - 剩余 5 分钟：顶部居中常驻秒级倒数条，平滑收尾。
+- **全屏冷静期 + 完整引导音频 + 全程常驻灵感投递箱**：
+  - **100% 全屏覆盖（支持多显示器）**：隐藏主/副屏 Windows 任务栏并启用平衡模式键钩（拦截 `Win`、`Alt+Tab`、`Alt+Esc`、`Ctrl+Esc`，始终放行物理音量键与 `Ctrl+Alt+Del`，内置管道 + 父进程看门狗确保永不卡死键盘）。
+  - **内置离线引导音频 & 钢琴铺底**：内置 UCLA 正念中心官方普通话《呼吸引导》（5分33秒）与《身体扫描》（4分09秒），全程叠加低音量萨蒂《吉诺佩蒂第一号》轻音乐铺底；自动适配长音频完整放完不掐断，并支持导入本地 `.mp3 / .ogg / .wav / .m4a / .flac`。
+  - **全程常驻灵感投递箱**：锁屏任意阶段左下角均可随时记录突发灵感，自动写入本地 `inspirations/YYYY-MM-DD.md`，不用掏出手机或解锁电脑。
+- **双向同步 Windows 系统音量 & 入睡自动静音**：
+  - 锁屏右上角与主面板均可实时拖动同步 Windows 系统主音量。
+  - 进入冷静期自动取消静音并调至柔和引导音量 → 冷静期结束自动静音防消息吵醒 → 次日唤醒结算自动恢复睡前音量。
+- **清醒拷问 + 闹钟式阶梯贪睡**：
+  - 展示连续熬夜天数、当晚贪睡次数与累计透支分钟等现实冲击数据，随机抽题、禁粘贴、防灌水校验（架构预留 `IGatekeeperProvider` 供 V1.5 接入 AI 门卫）。
+  - 通过后仅提供短时续命（第 1 阶 `10/15/20m` → 第 2 阶 `10/15m` + 30s 强制冷静 → 第 3 阶 `5/10m` + 60s 强制冷静），强制填写「唯一收尾承诺」，到期再次锁屏首屏贴脸追问。
+- **睡眠 / 休眠 / 关机 & 后台任务定时电源护航**：
+  - 明确区分 **睡眠（秒醒保现场）**、**休眠（断电零耗电且保现场）** 与二次确认 **关机**。
+  - 后台有未跑完的 AI / 构建任务时，可设 `15 / 30 / 60 / 90 分钟` 或自定义定时睡眠/休眠/关机；倒计时期间启用 `powerSaveBlocker` 护航不提前中断任务，到点自动执行。
+- **1:1 完整白天演练模式**：主面板一键体验完整流程（不污染真实睡眠账本，随时右上角退出演练）。
+
+---
+
+## 目录结构
+
+```text
+早点睡觉/
+├── docs/DESIGN.md              # 产品与跨端架构设计文档
+├── .github/workflows/          # GitHub Actions CI & Windows 自动发版工作流
+├── packages/core/              # 100% 平台无关纯 TypeScript 核心（未来 Android 端直接复用）
+│   └── src/
+│       ├── schedule/           # 入睡时间倒推、工作日/周末调度、临阵改表锁定
+│       ├── state-machine/      # 每晚状态流转与音频时长适配
+│       ├── interrogation/      # 随机抽题、防灌水校验、预留 V1.5 IGatekeeperProvider
+│       ├── snooze/             # 阶梯贪睡代价与单任务承诺校验
+│       ├── audio/              # 冷静期音量 / 睡眠自动静音 / 次日恢复策略
+│       ├── ledger/             # 次日静置结算、连熬检测、应急逃生码（预留 V2.0 养成字段）
+│       └── storage/            # 跨端仓储接口与 Markdown/同步事件协议
+├── apps/desktop/               # Windows Electron + React + Tailwind 应用
+│   ├── main/                   # 主进程（托盘、多屏锁屏、三段预警、powerMonitor、powerSaveBlocker）
+│   ├── preload/                # 安全 IPC Bridge
+│   ├── renderer/               # 极简暗夜 React UI + 双轨淡入淡出音频引擎
+│   └── native-win/             # .NET 10 C# 辅助模块（WH_KEYBOARD_LL + 任务栏显隐 + Core Audio COM + 电源 API）
+└── 启动早点睡觉.bat             # Windows 本地一键启动脚本
+```
+
+---
+
+## 本地开发与发版
+
+### 前置环境
+- Node.js >= 20（推荐 Node 24）
+- .NET SDK 10（用于编译 `apps/desktop/native-win` 原生系统辅助模块）
+
+### 常用命令
+
+```bash
+# 安装依赖
+npm install
+
+# 全量构建（core + WinLockHelper.exe + Electron + Renderer）
+npm run build
+
+# 启动生产版 / 开发热更新模式
+npm start
+npm run dev
+
+# 类型检查与单元测试
+npm run typecheck
+npm test
+
+# 打包 Windows 免安装便携版 exe 与绿色文件夹版
+npm run package:win
+```
+
+### 自动发布 GitHub Release
+推送符合 `v*` 格式的 Tag（例如 `git tag v1.0.1 && git push origin v1.0.1`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
+
+---
+
+## 音频素材致谢
+
+- **Erik Satie – *Gymnopédie No. 1***：公共领域钢琴独奏录音（Robin Alciatore via Musopen / Wikimedia Commons）。
+- **中文呼吸引导 & 中文身体扫描放松**：来自 [UCLA Mindful (MARC)](https://www.uclahealth.org/uclamindful/guided-meditations) 公开免费正念引导音频（Mandarin Chinese）。
+
+## License
+
+[MIT](./LICENSE)

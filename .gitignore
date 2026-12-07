@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-electron/
+dist-renderer/
+release/
+release-assets/
+out/
+*.log
+.DS_Store
+Thumbs.db
+apps/desktop/native-win/bin/
+apps/desktop/native-win/obj/
+.vite/
+coverage/

@@ -1,0 +1,24 @@
+{
+  "name": "zaodian-shuijiao",
+  "version": "1.0.0",
+  "private": true,
+  "description": "早点睡觉 - 面向深夜高频创作与 AI 心流人群的极简防熬夜锁屏工具",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@zaodian/desktop run dev",
+    "build:core": "npm --workspace=@zaodian/core run build",
+    "build:native": "dotnet build apps/desktop/native-win/WinLockHelper.csproj -c Release",
+    "build:desktop": "npm run build:core && npm --workspace=@zaodian/desktop run build",
+    "build": "npm run build:core && npm run build:native && npm --workspace=@zaodian/desktop run build",
+    "package:win": "npm run build && npm --workspace=@zaodian/desktop run package:win",
+    "test": "npm --workspace=@zaodian/core run test",
+    "typecheck": "npm --workspace=@zaodian/core run typecheck && npm --workspace=@zaodian/desktop run typecheck",
+    "start": "npm --workspace=@zaodian/desktop run start"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

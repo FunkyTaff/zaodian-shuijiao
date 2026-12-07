@@ -1,0 +1,74 @@
+import React, { useEffect, useState } from 'react';
+import type { DesktopAppState, WindowViewMode } from '../../shared/ipc.js';
+import { MainPanelView } from './views/MainPanelView.js';
+import {
+  WarmTintView,
+  Warn10mView,
+  Warn30mView,
+  Warn5mView,
+} from './views/WarningOverlays.js';
+import { PrimaryLockView, SecondaryLockView } from './views/LockscreenView.js';
+
+function getViewMode(): WindowViewMode {
+  const params = new URLSearchParams(window.location.search);
+  const raw = params.get('view') as WindowViewMode | null;
+  return raw ?? 'main';
+}
+
+export const App: React.FC = () => {
+  const viewMode = getViewMode();
+  const [state, setState] = useState<DesktopAppState | null>(null);
+
+  useEffect(() => {
+    const isTransparent =
+      viewMode === 'warn-30m' ||
+      viewMode === 'warn-10m' ||
+      viewMode === 'warn-5m' ||
+      viewMode === 'warm-tint';
+    document.body.classList.toggle('mode-transparent', isTransparent);
+    document.body.classList.toggle('mode-solid', !isTransparent);
+  }, [viewMode]);
+
+  useEffect(() => {
+    if (viewMode === 'warm-tint') return;
+    let active = true;
+    void window.zaodianApi.getState().then((initial) => {
+      if (active) setState(initial);
+    });
+    const unsubscribe = window.zaodianApi.onStateChange((next) => {
+      if (active) setState(next);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [viewMode]);
+
+  if (viewMode === 'warm-tint') {
+    return <WarmTintView />;
+  }
+
+  if (!state) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-[#0b0d12] text-xs text-slate-500">
+        正在加载早点睡觉…
+      </div>
+    );
+  }
+
+  switch (viewMode) {
+    case 'warn-30m':
+      return <Warn30mView state={state} />;
+    case 'warn-10m':
+      return <Warn10mView state={state} />;
+    case 'warn-5m':
+      return <Warn5mView state={state} />;
+    case 'lock-secondary':
+      return <SecondaryLockView state={state} />;
+    case 'lock-primary':
+      return <PrimaryLockView state={state} />;
+    case 'main':
+    default:
+      return <MainPanelView state={state} />;
+  }
+};
