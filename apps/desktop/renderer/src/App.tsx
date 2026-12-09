@@ -8,6 +8,11 @@ import {
   Warn5mView,
 } from './views/WarningOverlays.js';
 import { PrimaryLockView, SecondaryLockView } from './views/LockscreenView.js';
+import {
+  DaytimePromptView,
+  DaytimeRestSecondaryView,
+  DaytimeRestView,
+} from './views/DaytimeOverlays.js';
 
 function getViewMode(): WindowViewMode {
   const params = new URLSearchParams(window.location.search);
@@ -24,7 +29,10 @@ export const App: React.FC = () => {
       viewMode === 'warn-30m' ||
       viewMode === 'warn-10m' ||
       viewMode === 'warn-5m' ||
-      viewMode === 'warm-tint';
+      viewMode === 'warm-tint' ||
+      viewMode === 'daytime-prompt' ||
+      viewMode === 'daytime-rest' ||
+      viewMode === 'daytime-rest-secondary';
     document.body.classList.toggle('mode-transparent', isTransparent);
     document.body.classList.toggle('mode-solid', !isTransparent);
   }, [viewMode]);
@@ -63,6 +71,12 @@ export const App: React.FC = () => {
       return <Warn10mView state={state} />;
     case 'warn-5m':
       return <Warn5mView state={state} />;
+    case 'daytime-prompt':
+      return <DaytimePromptView state={state} />;
+    case 'daytime-rest':
+      return <DaytimeRestView state={state} />;
+    case 'daytime-rest-secondary':
+      return <DaytimeRestSecondaryView state={state} />;
     case 'lock-secondary':
       return <SecondaryLockView state={state} />;
     case 'lock-primary':

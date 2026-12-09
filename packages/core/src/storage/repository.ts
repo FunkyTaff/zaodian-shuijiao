@@ -4,6 +4,7 @@ import type {
   SyncEvent,
 } from '../types.js';
 import { createDefaultQuestions, DEFAULT_SETTINGS } from '../defaults.js';
+import { getNightKeyForTimestamp } from '../schedule/schedule.js';
 
 export const CURRENT_DATA_VERSION = 1;
 
@@ -14,11 +15,13 @@ export function createInitialPersistedData(
   return {
     version: CURRENT_DATA_VERSION,
     deviceId,
+    firstUsedNightKey: getNightKeyForTimestamp(now),
     settings: structuredClone(DEFAULT_SETTINGS),
     questions: createDefaultQuestions(now),
     recentlyUsedQuestionIds: [],
     inspirations: [],
     records: {},
+    daytimeStats: {},
     activeSession: null,
   };
 }

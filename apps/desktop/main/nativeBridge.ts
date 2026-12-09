@@ -50,15 +50,35 @@ export class WindowsNativeBridge implements ISystemAudioBridge {
       const rl = readline.createInterface({ input: child.stdout });
       rl.on('line', (line) => this.handleLine(line));
 
+      child.stdin.on('error', (err) => {
+        console.warn('[WinLockHelper stdin error]', err.message);
+        if (this.child === child) {
+          this.child = null;
+          this.keysLocked = false;
+          this.notifyKeyLockListeners();
+        }
+      });
+
+      child.on('error', (err) => {
+        console.warn('[WinLockHelper process error]', err.message);
+        if (this.child === child) {
+          this.child = null;
+          this.keysLocked = false;
+          this.notifyKeyLockListeners();
+        }
+      });
+
       child.stderr.on('data', (chunk) => {
         console.warn('[WinLockHelper stderr]', chunk.toString('utf-8').trim());
       });
 
       child.on('exit', (code) => {
         console.log(`[WinLockHelper] exited with code ${code}`);
-        this.child = null;
-        this.keysLocked = false;
-        this.notifyKeyLockListeners();
+        if (this.child === child) {
+          this.child = null;
+          this.keysLocked = false;
+          this.notifyKeyLockListeners();
+        }
       });
     } catch (err) {
       console.error('[nativeBridge] Failed to spawn WinLockHelper:', err);
@@ -113,11 +133,25 @@ export class WindowsNativeBridge implements ISystemAudioBridge {
   }
 
   private send(payload: Record<string, unknown>): boolean {
-    if (!this.child || this.child.killed || !this.child.stdin.writable) {
+    const child = this.child;
+    if (
+      !child ||
+      child.killed ||
+      child.exitCode !== null ||
+      child.stdin.destroyed ||
+      !child.stdin.writable
+    ) {
       return false;
     }
     try {
-      this.child.stdin.write(`${JSON.stringify(payload)}\n`);
+      child.stdin.write(`${JSON.stringify(payload)}\n`, (err) => {
+        if (err && this.child === child) {
+          console.warn('[WinLockHelper write failed]', err.message);
+          this.child = null;
+          this.keysLocked = false;
+          this.notifyKeyLockListeners();
+        }
+      });
       return true;
     } catch {
       return false;

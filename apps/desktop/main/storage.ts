@@ -66,15 +66,31 @@ export class DesktopJsonRepository implements IAppRepository {
           ...DEFAULT_SETTINGS.lockStrength,
           ...(parsed.settings?.lockStrength ?? {}),
         },
+        daytime: {
+          ...DEFAULT_SETTINGS.daytime,
+          ...(parsed.settings?.daytime ?? {}),
+        },
         enableWarnings: {
           ...DEFAULT_SETTINGS.enableWarnings,
           ...(parsed.settings?.enableWarnings ?? {}),
         },
       };
 
+      const inferredEarliestKey = [
+        parsed.firstUsedNightKey,
+        ...Object.keys(parsed.records ?? {}),
+        ...Object.keys(parsed.daytimeStats ?? {}),
+        ...(Array.isArray(parsed.inspirations)
+          ? parsed.inspirations.map((i) => i.nightKey)
+          : []),
+      ]
+        .filter((k): k is string => Boolean(k && /^\d{4}-\d{2}-\d{2}$/.test(k)))
+        .sort()[0];
+
       return {
         ...fallback,
         ...parsed,
+        firstUsedNightKey: inferredEarliestKey ?? fallback.firstUsedNightKey,
         settings: mergedSettings,
         questions:
           Array.isArray(parsed.questions) && parsed.questions.length > 0
@@ -85,6 +101,8 @@ export class DesktopJsonRepository implements IAppRepository {
           : [],
         inspirations: Array.isArray(parsed.inspirations) ? parsed.inspirations : [],
         records: parsed.records ?? {},
+        daytimeStats: parsed.daytimeStats ?? {},
+        daytimeRuntime: parsed.daytimeRuntime ?? null,
         activeSession: parsed.activeSession ?? null,
       };
     } catch {

@@ -8,6 +8,10 @@ export class WindowManager {
   private currentWarningView: WindowViewMode | null = null;
   private warmTintWindows: BrowserWindow[] = [];
   private lockWindows: BrowserWindow[] = [];
+  private daytimePromptWindow: BrowserWindow | null = null;
+  private daytimePromptExpanded = false;
+  private daytimeRestWindows: BrowserWindow[] = [];
+  private daytimeRestMode: 'overlay' | 'mini' | null = null;
   private isQuitting = false;
   private lockActive = false;
   private allowCloseLock = false;
@@ -107,6 +111,8 @@ export class WindowManager {
     if (shouldLock) {
       this.closeWarningOverlay();
       this.closeWarmTint();
+      this.closeDaytimePrompt();
+      this.closeDaytimeRest();
       if (!this.lockActive || this.lastCoverAllDisplays !== state.settings.lockStrength.coverAllDisplays) {
         this.openLockscreens(state.settings.lockStrength.coverAllDisplays);
       }
@@ -116,6 +122,8 @@ export class WindowManager {
       }
 
       if (phase === 'WARN_30M') {
+        this.closeDaytimePrompt();
+        this.closeDaytimeRest();
         this.showWarningOverlay('warn-30m');
         if (state.settings.lockStrength.enableWarmTint) {
           this.openWarmTint();
@@ -123,6 +131,8 @@ export class WindowManager {
           this.closeWarmTint();
         }
       } else if (phase === 'WARN_10M') {
+        this.closeDaytimePrompt();
+        this.closeDaytimeRest();
         this.showWarningOverlay('warn-10m');
         if (state.settings.lockStrength.enableWarmTint) {
           this.openWarmTint();
@@ -130,6 +140,8 @@ export class WindowManager {
           this.closeWarmTint();
         }
       } else if (phase === 'WARN_5M' || phase === 'SNOOZE_WARN') {
+        this.closeDaytimePrompt();
+        this.closeDaytimeRest();
         this.showWarningOverlay('warn-5m');
         if (state.settings.lockStrength.enableWarmTint && phase === 'WARN_5M') {
           this.openWarmTint();
@@ -139,6 +151,21 @@ export class WindowManager {
       } else {
         this.closeWarningOverlay();
         this.closeWarmTint();
+
+        // Sync gentle daytime break windows only when night flow is not occupying the screen
+        if (state.daytime.phase === 'DUE_PROMPT') {
+          this.closeDaytimeRest();
+          this.showDaytimePrompt(state.daytime.promptExpanded);
+        } else if (state.daytime.phase === 'RESTING') {
+          this.closeDaytimePrompt();
+          this.showDaytimeRest(
+            state.settings.daytime.displayMode,
+            state.settings.lockStrength.coverAllDisplays,
+          );
+        } else {
+          this.closeDaytimePrompt();
+          this.closeDaytimeRest();
+        }
       }
     }
 
@@ -150,6 +177,8 @@ export class WindowManager {
     const targets = [
       this.mainWindow,
       this.warningWindow,
+      this.daytimePromptWindow,
+      ...this.daytimeRestWindows,
       ...this.lockWindows,
     ];
     for (const win of targets) {
@@ -406,12 +435,195 @@ export class WindowManager {
     this.lockWindows = [];
   }
 
+  private getDaytimePromptBounds(expanded: boolean): Electron.Rectangle {
+    const primary = screen.getPrimaryDisplay();
+    const { x, y, width, height } = primary.workArea;
+    if (!expanded) {
+      const w = 286;
+      const h = 58;
+      return { x: x + width - w - 20, y: y + height - h - 20, width: w, height: h };
+    }
+    const w = 404;
+    const h = 252;
+    return { x: x + width - w - 20, y: y + height - h - 20, width: w, height: h };
+  }
+
+  private showDaytimePrompt(expanded: boolean): void {
+    const bounds = this.getDaytimePromptBounds(expanded);
+    if (this.daytimePromptWindow && !this.daytimePromptWindow.isDestroyed()) {
+      if (this.daytimePromptExpanded !== expanded) {
+        this.daytimePromptExpanded = expanded;
+        // On Windows, BrowserWindow.setBounds ignores width/height changes while resizable is false
+        this.daytimePromptWindow.setResizable(true);
+        this.daytimePromptWindow.setBounds(bounds);
+        this.daytimePromptWindow.setResizable(false);
+        this.daytimePromptWindow.setAlwaysOnTop(true, 'screen-saver');
+        this.daytimePromptWindow.moveTop();
+        this.daytimePromptWindow.showInactive();
+      }
+      return;
+    }
+
+    this.daytimePromptExpanded = expanded;
+    const win = new BrowserWindow({
+      ...bounds,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: true,
+      minimizable: false,
+      maximizable: false,
+      closable: true,
+      skipTaskbar: true,
+      focusable: false,
+      alwaysOnTop: true,
+      hasShadow: false,
+      show: false,
+      webPreferences: {
+        preload: this.preloadPath,
+        contextIsolation: true,
+        nodeIntegration: false,
+      },
+    });
+
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed()) return;
+      win.setAlwaysOnTop(true, 'screen-saver');
+      win.showInactive();
+      win.moveTop();
+      if (this.latestState) {
+        win.webContents.send('app:state-updated', this.latestState);
+      }
+    });
+    win.on('closed', () => {
+      if (this.daytimePromptWindow === win) {
+        this.daytimePromptWindow = null;
+      }
+    });
+
+    this.daytimePromptWindow = win;
+    void this.loadView(win, 'daytime-prompt');
+  }
+
+  private closeDaytimePrompt(): void {
+    if (this.daytimePromptWindow && !this.daytimePromptWindow.isDestroyed()) {
+      this.daytimePromptWindow.destroy();
+    }
+    this.daytimePromptWindow = null;
+  }
+
+  private showDaytimeRest(mode: 'overlay' | 'mini', coverAllDisplays: boolean): void {
+    if (this.daytimeRestWindows.length > 0 && this.daytimeRestMode === mode) {
+      return;
+    }
+    this.closeDaytimeRest();
+    this.daytimeRestMode = mode;
+
+    const primary = screen.getPrimaryDisplay();
+    if (mode === 'mini') {
+      const { x, y, width, height } = primary.workArea;
+      const w = 368;
+      const h = 188;
+      const win = new BrowserWindow({
+        x: x + width - w - 20,
+        y: y + height - h - 20,
+        width: w,
+        height: h,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        movable: true,
+        minimizable: false,
+        maximizable: false,
+        closable: true,
+        skipTaskbar: true,
+        focusable: false,
+        alwaysOnTop: true,
+        hasShadow: false,
+        show: false,
+        webPreferences: {
+          preload: this.preloadPath,
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      });
+      win.setAlwaysOnTop(true, 'floating');
+      win.once('ready-to-show', () => {
+        if (win.isDestroyed()) return;
+        win.showInactive();
+        if (this.latestState) {
+          win.webContents.send('app:state-updated', this.latestState);
+        }
+      });
+      void this.loadView(win, 'daytime-rest');
+      this.daytimeRestWindows.push(win);
+      return;
+    }
+
+    // Gentle translucent full-screen rest overlay (NOT kiosk, NO keyboard hook, Esc exits instantly)
+    const displays = coverAllDisplays ? screen.getAllDisplays() : [primary];
+    for (const disp of displays) {
+      const isPrimary = disp.id === primary.id;
+      const win = new BrowserWindow({
+        x: disp.bounds.x,
+        y: disp.bounds.y,
+        width: disp.bounds.width,
+        height: disp.bounds.height,
+        frame: false,
+        transparent: true,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        maximizable: false,
+        closable: true,
+        skipTaskbar: true,
+        alwaysOnTop: true,
+        hasShadow: false,
+        show: false,
+        webPreferences: {
+          preload: this.preloadPath,
+          contextIsolation: true,
+          nodeIntegration: false,
+        },
+      });
+      win.setAlwaysOnTop(true, 'screen-saver', 1);
+      win.once('ready-to-show', () => {
+        if (win.isDestroyed()) return;
+        win.setBounds(disp.bounds);
+        if (isPrimary) {
+          win.show();
+          win.focus();
+        } else {
+          win.showInactive();
+        }
+        if (this.latestState) {
+          win.webContents.send('app:state-updated', this.latestState);
+        }
+      });
+      void this.loadView(win, isPrimary ? 'daytime-rest' : 'daytime-rest-secondary');
+      this.daytimeRestWindows.push(win);
+    }
+  }
+
+  private closeDaytimeRest(): void {
+    for (const win of this.daytimeRestWindows) {
+      if (!win.isDestroyed()) {
+        win.destroy();
+      }
+    }
+    this.daytimeRestWindows = [];
+    this.daytimeRestMode = null;
+  }
+
   private handleDisplaysChanged(): void {
     if (this.lockActive) {
       this.openLockscreens(this.lastCoverAllDisplays);
     } else if (this.warmTintWindows.length > 0) {
       this.closeWarmTint();
       this.openWarmTint();
+    } else if (this.daytimeRestWindows.length > 0 && this.daytimeRestMode === 'overlay') {
+      this.showDaytimeRest('overlay', this.lastCoverAllDisplays);
     }
   }
 
@@ -420,6 +632,8 @@ export class WindowManager {
     this.closeLockscreens();
     this.closeWarningOverlay();
     this.closeWarmTint();
+    this.closeDaytimePrompt();
+    this.closeDaytimeRest();
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.destroy();
       this.mainWindow = null;

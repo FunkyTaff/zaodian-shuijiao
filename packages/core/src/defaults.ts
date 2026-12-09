@@ -4,6 +4,7 @@ import type {
   BreathingPresetId,
   CoolingAudioTrackId,
   CoolingAudioTrackMeta,
+  DaytimeBreakSettings,
   QuestionItem,
 } from './types.js';
 
@@ -77,6 +78,23 @@ export const BREATHING_PATTERNS: Record<BreathingPresetId, BreathingPattern> = {
   },
 };
 
+export const DEFAULT_DAYTIME_SETTINGS: DaytimeBreakSettings = {
+  enabled: true,
+  intervalMinutes: 30,
+  breakDurationSec: 30,
+  enableLongBreak: true,
+  longBreakEveryRounds: 3,
+  longBreakDurationSec: 300,
+  idleResetMinutes: 5,
+  flowDelaySec: 5,
+  snoozeMinutes: 5,
+  displayMode: 'overlay',
+  enableEndChime: true,
+  enableHydration: true,
+  dailyWaterTargetCups: 8,
+  hydrationCutoffBeforeBedMinutes: 90,
+};
+
 export const DEFAULT_SETTINGS: AppSettings = {
   weekdayBedtime: { hour: 23, minute: 30 },
   weekendBedtime: { hour: 0, minute: 0 },
@@ -102,6 +120,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     enableWarmTint: true,
     launchAtLogin: false,
   },
+  daytime: { ...DEFAULT_DAYTIME_SETTINGS },
   enableWarnings: {
     warn30m: true,
     warn10m: true,

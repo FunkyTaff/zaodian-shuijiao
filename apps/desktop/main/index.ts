@@ -46,6 +46,9 @@ async function bootstrap(): Promise<void> {
     onShowMain: () => windows?.createOrShowMainWindow(),
     onSleepNow: () => void controller?.sleepNow(),
     onToggleMute: () => void controller?.toggleSystemMute(),
+    onStartDaytimeRest: (kind) => void controller?.startDaytimeRestAction(kind),
+    onAddWaterCup: () => void controller?.addWaterCupAction(1),
+    onSetDaytimeDnd: (preset) => void controller?.setDaytimeDndAction(preset),
     onQuit: () => {
       windows?.setQuitting(true);
       app.quit();
@@ -154,6 +157,30 @@ function registerIpcHandlers(ctrl: DesktopAppController): void {
     ctrl.updateQuestion(id, patch),
   );
   ipcMain.handle('question:delete', (_e, id) => ctrl.deleteQuestion(id));
+  ipcMain.handle('ledger:backfill-night', (_e, { nightKey, tier }) =>
+    ctrl.backfillNightRecordAction(nightKey, tier),
+  );
+
+  ipcMain.handle('daytime:start-rest', (_e, kind) =>
+    ctrl.startDaytimeRestAction(kind),
+  );
+  ipcMain.handle('daytime:snooze', () => ctrl.snoozeDaytimePromptAction());
+  ipcMain.handle('daytime:skip', () => ctrl.skipDaytimePromptAction());
+  ipcMain.handle('daytime:expand-prompt', () => ctrl.expandDaytimePromptAction());
+  ipcMain.handle('daytime:end-rest', (_e, markCompleted) =>
+    ctrl.endDaytimeRestAction(markCompleted),
+  );
+  ipcMain.handle('daytime:add-water', (_e, delta) => ctrl.addWaterCupAction(delta));
+  ipcMain.handle('daytime:set-dnd', (_e, preset) => ctrl.setDaytimeDndAction(preset));
+  ipcMain.handle('daytime:lock-workstation', () =>
+    ctrl.lockWorkstationForDaytimeAction(),
+  );
+  ipcMain.handle('daytime:preview-prompt', (_e, kind) =>
+    ctrl.previewDaytimePromptAction(kind),
+  );
+  ipcMain.handle('daytime:preview-rest', (_e, kind) =>
+    ctrl.previewDaytimeRestAction(kind),
+  );
 
   ipcMain.handle('sim:start', (_e, target) => ctrl.startSimulation(target));
   ipcMain.handle('sim:stop', () => ctrl.stopSimulation());

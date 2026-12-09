@@ -1,6 +1,9 @@
 import type {
   AppSettings,
   CoolingProgress,
+  DaytimeBreakKind,
+  DaytimeBreakState,
+  DaytimeBreakSummary,
   InspirationNote,
   InterrogationAnswer,
   LedgerStats,
@@ -26,6 +29,10 @@ export interface DesktopAppState {
   questions: QuestionItem[];
   inspirations: InspirationNote[];
   records: Record<string, SleepDayRecord>;
+  daytime: DaytimeBreakState;
+  daytimeSummary: DaytimeBreakSummary;
+  daytimeRestCompletedAt: number | null;
+  daytimePromptAlertAt: number | null;
   volume: SystemVolumeState;
   keyboardHookActive: boolean;
   emergencyCode: string;
@@ -100,6 +107,22 @@ export interface ZaodianDesktopApi {
     patch: Partial<Pick<QuestionItem, 'text' | 'highImpact' | 'category'>>,
   ): Promise<ActionResult>;
   deleteQuestion(id: string): Promise<ActionResult>;
+  backfillNightRecord(
+    nightKey: string,
+    tier: 'perfect' | 'overdraft' | 'missed',
+  ): Promise<ActionResult>;
+
+  // Daytime break (eye-rest + stretch + hydration, short & long cycle)
+  startDaytimeRest(kind?: DaytimeBreakKind): Promise<DesktopAppState>;
+  snoozeDaytimePrompt(): Promise<DesktopAppState>;
+  skipDaytimePrompt(): Promise<DesktopAppState>;
+  expandDaytimePrompt(): Promise<DesktopAppState>;
+  endDaytimeRest(markCompleted?: boolean): Promise<DesktopAppState>;
+  addWaterCup(delta?: number): Promise<DesktopAppState>;
+  setDaytimeDnd(preset: number | 'today' | null): Promise<DesktopAppState>;
+  lockWorkstationForDaytime(): Promise<ActionResult>;
+  previewDaytimePrompt(kind?: DaytimeBreakKind): Promise<DesktopAppState>;
+  previewDaytimeRest(kind?: DaytimeBreakKind): Promise<DesktopAppState>;
 
   // Simulation / Drill Mode for daytime testing
   startSimulation(target: SimulationTarget): Promise<DesktopAppState>;
@@ -120,4 +143,7 @@ export type WindowViewMode =
   | 'warn-5m'
   | 'warm-tint'
   | 'lock-primary'
-  | 'lock-secondary';
+  | 'lock-secondary'
+  | 'daytime-prompt'
+  | 'daytime-rest'
+  | 'daytime-rest-secondary';

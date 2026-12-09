@@ -54,6 +54,9 @@ export interface TrayCallbacks {
   onShowMain: () => void;
   onSleepNow: () => void;
   onToggleMute: () => void;
+  onStartDaytimeRest: (kind?: 'short' | 'long') => void;
+  onAddWaterCup: () => void;
+  onSetDaytimeDnd: (preset: number | 'today' | null) => void;
   onQuit: () => void;
 }
 
@@ -79,7 +82,19 @@ export class AppTrayManager {
     const phaseLabel = PHASE_LABELS[state.session.phase];
     const locked = isLockscreenPhase(state.session.phase);
 
-    this.tray.setToolTip(`早点睡觉 · 今晚 ${shutdownStr} 锁屏\n${phaseLabel}`);
+    const daytimeMinLeft = Math.max(0, Math.ceil(state.daytimeSummary.remainingWorkSec / 60));
+    const nextKindLabel = state.daytimeSummary.nextBreakKind === 'long' ? '长休' : '短休';
+    const daytimeLine = !state.settings.daytime.enabled
+      ? '白天中场休整：已关闭'
+      : state.daytime.phase === 'PAUSED_DND'
+        ? `白天免打扰中（剩余 ${state.daytimeSummary.dndRemainingMinutes ?? 0} 分钟）`
+        : state.daytime.phase === 'RESTING'
+          ? `正在${state.daytime.currentBreakKind === 'long' ? '长休息' : '短休息'}中`
+          : state.daytime.phase === 'PAUSED_NIGHT'
+            ? '白天提醒已退场（进入夜间模式）'
+            : `距下次${nextKindLabel}：约 ${daytimeMinLeft} 分钟 · 饮水 ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups} 杯`;
+
+    this.tray.setToolTip(`早点睡觉 · 今晚 ${shutdownStr} 锁屏\n${phaseLabel}\n${daytimeLine}`);
 
     const menuTemplate: Electron.MenuItemConstructorOptions[] = [
       {
@@ -90,11 +105,53 @@ export class AppTrayManager {
         label: `今晚关电脑时间：${shutdownStr}`,
         enabled: false,
       },
+      {
+        label: daytimeLine,
+        enabled: false,
+      },
       { type: 'separator' },
       {
         label: '打开主面板',
         click: () => this.callbacks.onShowMain(),
       },
+      {
+        label: `立刻${nextKindLabel}（护眼 / 起身 / 喝水）`,
+        enabled: !locked && state.session.phase === 'IDLE',
+        click: () => this.callbacks.onStartDaytimeRest(),
+      },
+      {
+        label: `喝了一杯水（今日 ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups} 杯）`,
+        click: () => this.callbacks.onAddWaterCup(),
+      },
+      {
+        label: '白天专注免打扰',
+        enabled: !locked && state.settings.daytime.enabled,
+        submenu: [
+          {
+            label: '暂停提醒 30 分钟',
+            click: () => this.callbacks.onSetDaytimeDnd(30),
+          },
+          {
+            label: '暂停提醒 60 分钟',
+            click: () => this.callbacks.onSetDaytimeDnd(60),
+          },
+          {
+            label: '暂停提醒 2 小时',
+            click: () => this.callbacks.onSetDaytimeDnd(120),
+          },
+          {
+            label: '今日暂停白天提醒',
+            click: () => this.callbacks.onSetDaytimeDnd('today'),
+          },
+          { type: 'separator' },
+          {
+            label: '立即恢复白天提醒',
+            enabled: state.daytime.phase === 'PAUSED_DND',
+            click: () => this.callbacks.onSetDaytimeDnd(null),
+          },
+        ],
+      },
+      { type: 'separator' },
       {
         label: '现在就睡（立即进入 5 分钟冷静期）',
         enabled: !locked,

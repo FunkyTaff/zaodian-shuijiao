@@ -1,18 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_DAYTIME_SETTINGS,
   DEFAULT_SETTINGS,
   LocalQuestionBankProvider,
   adjustCoolingForTrackSwitch,
+  applyManualBackfillRecord,
+  backfillMissedNights,
   cancelInterrogation,
   cancelScheduledSleep,
   completeInterrogationAnswers,
   computeCoolingProgress,
+  computeDaytimeSummary,
   computeLedgerStats,
   computeShutdownTimeOfDay,
   confirmSnooze,
   createDefaultQuestions,
   createFreshSession,
+  createInitialDaytimeState,
+  endDaytimeRest,
   enterSleepMonitoring,
+  extractDaytimeRuntimeSnapshot,
   generateEmergencyCode,
   getNightKeyForTimestamp,
   getSnoozeTierPolicy,
@@ -22,11 +29,17 @@ import {
   planAudioOnEnterCooling,
   planAudioOnSleepReady,
   planAudioOnWakeOrExit,
+  recordWaterCup,
   resolveNightSchedule,
   scheduleDelayedSleep,
+  setDaytimeDndUntil,
   settleNightSession,
   skipCoolingUnload,
+  skipDaytimePrompt,
+  snoozeDaytimePrompt,
+  startDaytimeRest,
   startInterrogation,
+  tickDaytimeBreak,
   tickNightSession,
   validateInterrogationAnswer,
   validateSnoozeCommitment,
@@ -133,7 +146,9 @@ describe('interrogation & snooze', () => {
           currentLateNightStreak: 1,
           weeklyOverdraftMinutes: 15,
           weeklySnoozeCount: 1,
+          weeklyMissedNights: 0,
           totalPerfectNights: 0,
+          totalMissedNights: 0,
           totalRecordedNights: 1,
         },
       },
@@ -324,5 +339,254 @@ describe('night state machine & audio automation', () => {
     sess = adjustCoolingForTrackSwitch(afterPiano, bodySettings, tSwitch + 2000);
     const progBody = computeCoolingProgress(sess, bodySettings, tSwitch + 2000);
     expect(progBody.remainingTotalSec).toBeGreaterThanOrEqual(250);
+  });
+});
+
+describe('daytime break rhythm (short eye/water + long stretch)', () => {
+  it('cycles 2 short breaks then 1 long break, protects flow typing, and resets sitting on long break', () => {
+    const settings = {
+      ...DEFAULT_DAYTIME_SETTINGS,
+      intervalMinutes: 1, // 60s for fast test
+      breakDurationSec: 30,
+      enableLongBreak: true,
+      longBreakEveryRounds: 3,
+      longBreakDurationSec: 300,
+      flowDelaySec: 5,
+    };
+
+    const t0 = new Date(2026, 11, 5, 14, 0, 0).getTime();
+    const bedtime = new Date(2026, 11, 5, 23, 30, 0).getTime();
+    let st = createInitialDaytimeState(t0);
+
+    // Tick 60 seconds while actively typing (idleSec = 0) -> triggers DUE_PROMPT as compact capsule first!
+    for (let i = 1; i <= 60; i++) {
+      st = tickDaytimeBreak(st, settings, {
+        now: t0 + i * 1000,
+        deltaSec: 1,
+        idleSec: 0,
+        nightPhase: 'IDLE',
+        plannedBedtimeAt: bedtime,
+      }).state;
+    }
+    expect(st.phase).toBe('DUE_PROMPT');
+    expect(st.currentBreakKind).toBe('short');
+    expect(st.promptExpanded).toBe(false);
+
+    // User pauses typing for 5 seconds -> card expands smoothly
+    st = tickDaytimeBreak(st, settings, {
+      now: t0 + 65_000,
+      deltaSec: 1,
+      idleSec: 5,
+      nightPhase: 'IDLE',
+      plannedBedtimeAt: bedtime,
+    }).state;
+    expect(st.promptExpanded).toBe(true);
+
+    // Complete Round 1 (short break) -> round advances to 2
+    st = startDaytimeRest(st, settings, t0 + 66_000);
+    expect(st.phase).toBe('RESTING');
+    expect(st.currentBreakKind).toBe('short');
+    const done1 = tickDaytimeBreak(st, settings, {
+      now: t0 + 66_000 + 31_000,
+      deltaSec: 1,
+      idleSec: 20,
+      nightPhase: 'IDLE',
+      plannedBedtimeAt: bedtime,
+    });
+    expect(done1.restJustCompleted).toBe(true);
+    st = done1.state;
+    expect(st.roundInCycle).toBe(2);
+    expect(st.currentBreakKind).toBe('short');
+    expect(st.today.completedShortBreaks).toBe(1);
+    expect(st.today.completedLongBreaks).toBe(0);
+
+    // Complete Round 2 (short break) -> round advances to 3 (long break next!)
+    st = startDaytimeRest(st, settings, t0 + 120_000);
+    st = endDaytimeRest(st, settings, t0 + 140_000, true).state;
+    expect(st.roundInCycle).toBe(3);
+    expect(st.currentBreakKind).toBe('long');
+    expect(st.today.completedShortBreaks).toBe(2);
+
+    // Manually choosing a SHORT break while Round 3 (long break) is due MUST NOT skip the owed long break!
+    st = startDaytimeRest(st, settings, t0 + 150_000, { kind: 'short' });
+    st = endDaytimeRest(st, settings, t0 + 185_000, true).state;
+    expect(st.roundInCycle).toBe(3);
+    expect(st.currentBreakKind).toBe('long');
+    expect(st.today.completedShortBreaks).toBe(3);
+    expect(st.today.completedLongBreaks).toBe(0);
+
+    // Dismissing/skipping the break prompt MUST keep the current round (NOT mark as rested) and record skippedBreaks!
+    const sittingBeforeSkip = st.continuousSittingSeconds;
+    st = { ...st, phase: 'DUE_PROMPT', currentBreakKind: 'long' };
+    st = skipDaytimePrompt(st, settings);
+    expect(st.phase).toBe('WORKING');
+    expect(st.roundInCycle).toBe(3);
+    expect(st.currentBreakKind).toBe('long');
+    expect(st.continuousSittingSeconds).toBe(sittingBeforeSkip);
+    expect(st.today.skippedBreaks).toBe(1);
+    expect(st.today.completedLongBreaks).toBe(0);
+
+    // Complete Round 3 (long break) -> resets cycle back to 1 and resets continuous sitting!
+    st = startDaytimeRest(st, settings, t0 + 200_000);
+    expect(st.currentBreakKind).toBe('long');
+    st = endDaytimeRest(st, settings, t0 + 500_000, true).state;
+    expect(st.roundInCycle).toBe(1);
+    expect(st.currentBreakKind).toBe('short');
+    expect(st.continuousSittingSeconds).toBe(0);
+    expect(st.today.completedLongBreaks).toBe(1);
+    expect(st.today.completedBreaks).toBe(4);
+  });
+
+  it('auto-resets on natural idle, escalates snooze tone, mutes hydration before bedtime, and yields to night flow', () => {
+    const t0 = new Date(2026, 11, 5, 22, 15, 0).getTime();
+    const bedtime = new Date(2026, 11, 5, 23, 30, 0).getTime(); // 75m until bedtime (< 90m cutoff)
+    let st = createInitialDaytimeState(t0);
+    st = { ...st, continuousSittingSeconds: 1800, activeSeconds: 1800, roundInCycle: 2 };
+
+    // Hydration auto-muted within 90m before bedtime to prevent waking up at night
+    const summaryNearBed = computeDaytimeSummary(st, DEFAULT_DAYTIME_SETTINGS, t0, bedtime);
+    expect(summaryNearBed.hydrationMutedForBedtime).toBe(true);
+    expect(summaryNearBed.showHydration).toBe(false);
+
+    // Snoozing twice switches prompt visual tone to amber
+    st = snoozeDaytimePrompt(st, DEFAULT_DAYTIME_SETTINGS, t0);
+    st = snoozeDaytimePrompt(st, DEFAULT_DAYTIME_SETTINGS, t0 + 1000);
+    expect(computeDaytimeSummary(st, DEFAULT_DAYTIME_SETTINGS, t0 + 2000, bedtime).isAmberUrgent).toBe(true);
+
+    // Reading/waiting for AI for 2 minutes (idleSec = 120 < 300s) MUST keep counting sitting time!
+    const readingRes = tickDaytimeBreak(st, DEFAULT_DAYTIME_SETTINGS, {
+      now: t0 + 5_000,
+      deltaSec: 1,
+      idleSec: 120,
+      nightPhase: 'IDLE',
+      plannedBedtimeAt: bedtime,
+    });
+    expect(readingRes.naturalResetTriggered).toBe(false);
+    expect(readingRes.state.continuousSittingSeconds).toBe(st.continuousSittingSeconds + 1);
+
+    // Natural idle >= 5 minutes (300s default) resets sitting timer & cycle round cleanly
+    const idleRes = tickDaytimeBreak(readingRes.state, DEFAULT_DAYTIME_SETTINGS, {
+      now: t0 + 10_000,
+      deltaSec: 1,
+      idleSec: 305,
+      nightPhase: 'IDLE',
+      plannedBedtimeAt: bedtime,
+    });
+    expect(idleRes.naturalResetTriggered).toBe(true);
+    expect(idleRes.state.continuousSittingSeconds).toBe(0);
+    expect(idleRes.state.roundInCycle).toBe(1);
+    expect(idleRes.state.today.naturalIdleResets).toBe(1);
+
+    // Runtime snapshot restores sitting timer on quick restart, but starts fresh after long absence
+    const snap = extractDaytimeRuntimeSnapshot(
+      { ...readingRes.state, continuousSittingSeconds: 2400, activeSeconds: 1200, roundInCycle: 2 },
+      t0 + 10_000,
+    );
+    const restoredQuick = createInitialDaytimeState(
+      t0 + 60_000, // 50s later (< 5m)
+      readingRes.state.today,
+      snap,
+      DEFAULT_DAYTIME_SETTINGS,
+    );
+    expect(restoredQuick.continuousSittingSeconds).toBe(2400);
+    expect(restoredQuick.roundInCycle).toBe(2);
+
+    const restoredAfterAway = createInitialDaytimeState(
+      t0 + 10 * 60_000, // 10m later (>= 5m)
+      readingRes.state.today,
+      snap,
+      DEFAULT_DAYTIME_SETTINGS,
+    );
+    expect(restoredAfterAway.continuousSittingSeconds).toBe(0);
+    expect(restoredAfterAway.roundInCycle).toBe(1);
+
+    // Water tracking and DND
+    st = recordWaterCup(idleRes.state, 1);
+    expect(st.today.waterCups).toBe(1);
+    st = setDaytimeDndUntil(st, t0 + 30 * 60_000);
+    expect(st.phase).toBe('PAUSED_DND');
+
+    // Entering night WARN_30M forces daytime to yield
+    const nightTick = tickDaytimeBreak(st, DEFAULT_DAYTIME_SETTINGS, {
+      now: t0 + 20_000,
+      deltaSec: 1,
+      idleSec: 0,
+      nightPhase: 'WARN_30M',
+      plannedBedtimeAt: bedtime,
+    });
+    expect(nightTick.state.phase).toBe('PAUSED_NIGHT');
+  });
+});
+
+describe('missed nights backfill & honest ledger streaks', () => {
+  it('auto-backfills skipped nights as missed, breaks early streak, and supports manual self-report', () => {
+    const bank = createDefaultQuestions(1000);
+    const dec6Record = settleNightSession(
+      {
+        ...createFreshSession(
+          DEFAULT_SETTINGS,
+          new Date(2026, 11, 6, 22, 30, 0).getTime(),
+          { initialPhase: 'LOCKED_READY' },
+        ),
+        sleepStartedAt: new Date(2026, 11, 6, 22, 35, 0).getTime(),
+      },
+      new Date(2026, 11, 7, 6, 30, 0).getTime(),
+      DEFAULT_SETTINGS.minSleepHours,
+    );
+    expect(dec6Record.settlementTier).toBe('perfect');
+
+    // User opens app on Dec 9 morning having never opened it on Dec 7 or Dec 8
+    const dec9Morning = new Date(2026, 11, 9, 9, 50, 0).getTime();
+    const backfilled = backfillMissedNights(
+      { '2026-12-06': dec6Record },
+      DEFAULT_SETTINGS,
+      dec9Morning,
+      { firstUsedNightKey: '2026-12-06' },
+    );
+
+    expect(backfilled.addedKeys).toEqual(['2026-12-07', '2026-12-08']);
+    expect(backfilled.records['2026-12-07'].settlementTier).toBe('missed');
+    expect(backfilled.records['2026-12-08'].settlementTier).toBe('missed');
+    expect(backfilled.records['2026-12-09']).toBeUndefined();
+
+    // Missed nights MUST break currentEarlyStreak and show up in stats!
+    const stats = computeLedgerStats(backfilled.records, bank, dec9Morning);
+    expect(stats.currentEarlyStreak).toBe(0);
+    expect(stats.currentLateNightStreak).toBe(0);
+    expect(stats.weeklyMissedNights).toBe(2);
+    expect(stats.totalMissedNights).toBe(2);
+    expect(stats.totalPerfectNights).toBe(1);
+
+    // Cannot overwrite a real machine-settled night, only missed/manual nights
+    const blocked = applyManualBackfillRecord(
+      backfilled.records,
+      '2026-12-06',
+      'overdraft',
+      DEFAULT_SETTINGS,
+    );
+    expect(blocked.ok).toBe(false);
+
+    // User honestly self-reports Dec 7 & Dec 8 as early sleep -> streak restores cleanly
+    const r7 = applyManualBackfillRecord(
+      backfilled.records,
+      '2026-12-07',
+      'perfect',
+      DEFAULT_SETTINGS,
+    );
+    expect(r7.ok).toBe(true);
+    if (!r7.ok) return;
+    const r8 = applyManualBackfillRecord(
+      r7.records,
+      '2026-12-08',
+      'perfect',
+      DEFAULT_SETTINGS,
+    );
+    expect(r8.ok).toBe(true);
+    if (!r8.ok) return;
+
+    const statsAfter = computeLedgerStats(r8.records, bank, dec9Morning);
+    expect(statsAfter.currentEarlyStreak).toBe(3);
+    expect(statsAfter.weeklyMissedNights).toBe(0);
+    expect(r8.records['2026-12-08'].manualBackfill).toBe(true);
   });
 });

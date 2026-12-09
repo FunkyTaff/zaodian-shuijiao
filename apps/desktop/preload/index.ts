@@ -61,6 +61,20 @@ const api: ZaodianDesktopApi = {
   updateQuestion: (id, patch) =>
     ipcRenderer.invoke('question:update', { id, patch }),
   deleteQuestion: (id) => ipcRenderer.invoke('question:delete', id),
+  backfillNightRecord: (nightKey, tier) =>
+    ipcRenderer.invoke('ledger:backfill-night', { nightKey, tier }),
+
+  startDaytimeRest: (kind) => ipcRenderer.invoke('daytime:start-rest', kind),
+  snoozeDaytimePrompt: () => ipcRenderer.invoke('daytime:snooze'),
+  skipDaytimePrompt: () => ipcRenderer.invoke('daytime:skip'),
+  expandDaytimePrompt: () => ipcRenderer.invoke('daytime:expand-prompt'),
+  endDaytimeRest: (markCompleted) =>
+    ipcRenderer.invoke('daytime:end-rest', markCompleted),
+  addWaterCup: (delta) => ipcRenderer.invoke('daytime:add-water', delta),
+  setDaytimeDnd: (preset) => ipcRenderer.invoke('daytime:set-dnd', preset),
+  lockWorkstationForDaytime: () => ipcRenderer.invoke('daytime:lock-workstation'),
+  previewDaytimePrompt: (kind) => ipcRenderer.invoke('daytime:preview-prompt', kind),
+  previewDaytimeRest: (kind) => ipcRenderer.invoke('daytime:preview-rest', kind),
 
   startSimulation: (target) => ipcRenderer.invoke('sim:start', target),
   stopSimulation: () => ipcRenderer.invoke('sim:stop'),

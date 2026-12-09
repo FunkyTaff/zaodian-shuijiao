@@ -17,7 +17,12 @@ export type CoolingSubPhase = 'UNLOAD' | 'BREATHE';
 
 export type PowerActionType = 'sleep' | 'hibernate' | 'shutdown';
 
-export type SettlementTier = 'perfect' | 'recovered' | 'overdraft' | 'interrupted';
+export type SettlementTier =
+  | 'perfect'
+  | 'recovered'
+  | 'overdraft'
+  | 'interrupted'
+  | 'missed';
 
 export type BreathingPresetId = '4-4-6' | '4-7-8' | '4-2-6';
 
@@ -85,6 +90,106 @@ export interface LockStrengthSettings {
   launchAtLogin: boolean;
 }
 
+export type DaytimeBreakDisplayMode = 'overlay' | 'mini';
+
+export type DaytimeBreakKind = 'short' | 'long';
+
+export type DaytimeBreakPhase =
+  | 'WORKING'
+  | 'DUE_PROMPT'
+  | 'RESTING'
+  | 'PAUSED_DND'
+  | 'PAUSED_NIGHT';
+
+export interface DaytimeBreakSettings {
+  /** 是否开启白天中场休整提醒（护眼 + 起身 + 喝水合三为一） */
+  enabled: boolean;
+  /** 每轮用屏提醒间隔（分钟），默认 30 分钟 */
+  intervalMinutes: number;
+  /** 短休息时长（秒），不打断心流：远眺护眼 + 顺手喝水，默认 30 秒 */
+  breakDurationSec: number;
+  /** 是否启用“几次短休息后升级一次长休息”节律 */
+  enableLongBreak: boolean;
+  /** 每多少轮触发一次长休息（默认 3，即每 2 次短休后第 3 轮升级为长休息） */
+  longBreakEveryRounds: number;
+  /** 长休息时长（秒），彻底放松：起身走动 + 活动肩颈 + 接水，默认 300 秒（5 分钟） */
+  longBreakDurationSec: number;
+  /** 离开键鼠达到该时长（分钟）后自动判定为自然起身休息并静默清零计时，默认 3 分钟 */
+  idleResetMinutes: number;
+  /** 到点时若正在打字/操作，等待停手多少秒再展开完整提醒卡片（默认 5 秒，保护心流） */
+  flowDelaySec: number;
+  /** 点击“再忙一会”的延后时长（分钟），默认 5 分钟 */
+  snoozeMinutes: number;
+  /** 休整时的展示形态：全屏低亮度暗夜遮罩（Esc 秒退）或仅角落小窗倒数 */
+  displayMode: DaytimeBreakDisplayMode;
+  /** 休整倒计时自然结束时是否播放极轻正弦提示音 */
+  enableEndChime: boolean;
+  /** 是否在休整中顺带提醒喝水并记录每日杯数 */
+  enableHydration: boolean;
+  /** 每日饮水目标杯数（每杯约 250ml），默认 8 杯 */
+  dailyWaterTargetCups: number;
+  /** 距离目标入睡前多少分钟自动停止催喝水（防起夜），默认 90 分钟 */
+  hydrationCutoffBeforeBedMinutes: number;
+}
+
+export interface DaytimeDailyStats {
+  dayKey: string; // YYYY-MM-DD
+  completedBreaks: number;
+  completedShortBreaks: number;
+  completedLongBreaks: number;
+  skippedBreaks: number;
+  naturalIdleResets: number;
+  waterCups: number;
+  longestSessionMinutes: number;
+  totalActiveMinutes: number;
+}
+
+export interface DaytimeBreakState {
+  dayKey: string;
+  phase: DaytimeBreakPhase;
+  /** 当前处于本周期的第几轮（1..longBreakEveryRounds；达到最后一轮即长休息） */
+  roundInCycle: number;
+  /** 当前即将触发或正在进行的休整类型：短休息 / 长休息 */
+  currentBreakKind: DaytimeBreakKind;
+  /** 本轮累计活跃用屏秒数（达 intervalMinutes 触发提醒） */
+  activeSeconds: number;
+  /** 连续久坐总秒数（包含推迟，仅在休整完成/自然离开/跳过时清零） */
+  continuousSittingSeconds: number;
+  /** 本轮推迟次数（>= 2 时提醒卡片由冰蓝柔和转为琥珀暖黄） */
+  snoozeCount: number;
+  /** 推迟目标时间戳 */
+  snoozeUntilAt: number | null;
+  /** 本轮到点时间戳 */
+  dueSinceAt: number | null;
+  /** 若用户在到点时正在高频打字，先展示轻量胶囊；停手 flowDelaySec 秒后自动展开完整卡片 */
+  promptExpanded: boolean;
+  /** 当前休整开始与结束时间戳 */
+  restStartedAt: number | null;
+  restEndsAt: number | null;
+  /** 专注免打扰截止时间戳（null 表示未开启） */
+  dndUntilAt: number | null;
+  /** 本次休整提醒期间是否已顺手点过喝水 */
+  hydratedThisBreak: boolean;
+  /** 是否为一键体验预览模式（不污染真实连续久坐与统计） */
+  isSimulation: boolean;
+  /** 今日轻统计 */
+  today: DaytimeDailyStats;
+}
+
+export interface DaytimeBreakSummary {
+  remainingWorkSec: number;
+  restRemainingSec: number;
+  continuousSittingMinutes: number;
+  nextBreakKind: DaytimeBreakKind;
+  currentBreakDurationSec: number;
+  roundInCycle: number;
+  longBreakEveryRounds: number;
+  isAmberUrgent: boolean;
+  showHydration: boolean;
+  hydrationMutedForBedtime: boolean;
+  dndRemainingMinutes: number | null;
+}
+
 export interface AppSettings {
   weekdayBedtime: TimeOfDay;
   weekendBedtime: TimeOfDay;
@@ -102,6 +207,8 @@ export interface AppSettings {
   audio: AudioAutomationSettings;
   /** Windows 锁屏强度与体验设置 */
   lockStrength: LockStrengthSettings;
+  /** 白天中场休整（护眼 + 起身 + 喝水）设置 */
+  daytime: DaytimeBreakSettings;
   /** 是否启用提醒阶段 */
   enableWarnings: {
     warn30m: boolean;
@@ -236,6 +343,8 @@ export interface SleepDayRecord {
   emergencyEscaped: boolean;
   abnormallyInterrupted: boolean;
   settlementTier: SettlementTier;
+  /** 是否为用户事后手动补录（例如当天未开电脑但确实早睡/熬夜） */
+  manualBackfill?: boolean;
   /** 预留 V2.0 养成系统字段 */
   rewardClaimed: boolean;
   interrogations: InterrogationRecord[];
@@ -247,7 +356,9 @@ export interface LedgerStats {
   currentLateNightStreak: number;
   weeklyOverdraftMinutes: number;
   weeklySnoozeCount: number;
+  weeklyMissedNights: number;
   totalPerfectNights: number;
+  totalMissedNights: number;
   totalRecordedNights: number;
   latestTiredQuote?: QuestionItem;
 }
@@ -265,13 +376,26 @@ export interface SyncEvent {
   payload: Record<string, unknown>;
 }
 
+export interface DaytimeRuntimeSnapshot {
+  dayKey: string;
+  roundInCycle: number;
+  activeSeconds: number;
+  continuousSittingSeconds: number;
+  snoozeCount: number;
+  updatedAt: number;
+}
+
 export interface PersistedAppData {
   version: number;
   deviceId: string;
+  /** 首次开始记录的夜晚键 YYYY-MM-DD（用于自动识别漏打卡日期） */
+  firstUsedNightKey?: string;
   settings: AppSettings;
   questions: QuestionItem[];
   recentlyUsedQuestionIds: string[];
   inspirations: InspirationNote[];
   records: Record<string, SleepDayRecord>;
+  daytimeStats?: Record<string, DaytimeDailyStats>;
+  daytimeRuntime?: DaytimeRuntimeSnapshot | null;
   activeSession: NightSession | null;
 }

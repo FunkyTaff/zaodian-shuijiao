@@ -6,4 +6,5 @@ export * from './snooze/snooze.js';
 export * from './audio/audio.js';
 export * from './ledger/ledger.js';
 export * from './state-machine/nightMachine.js';
+export * from './daytime/daytime.js';
 export * from './storage/repository.js';

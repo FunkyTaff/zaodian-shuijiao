@@ -3,17 +3,26 @@ import { app, dialog, powerMonitor, powerSaveBlocker, shell } from 'electron';
 import {
   LocalQuestionBankProvider,
   adjustCoolingForTrackSwitch,
+  applyManualBackfillRecord,
   attachVolumeSnapshot,
+  backfillMissedNights,
   canModifyTonightOverride,
   cancelInterrogation,
   cancelScheduledSleep,
   completeInterrogationAnswers,
   computeCoolingProgress,
+  computeDaytimeSummary,
   computeInitialCoolingTotalSec,
   computeLedgerStats,
   confirmSnooze,
+  createDaytimePromptSimulation,
   createFreshSession,
+  createInitialDaytimeState,
+  endDaytimeRest,
   enterSleepMonitoring,
+  expandDaytimePrompt,
+  extractDaytimeRuntimeSnapshot,
+  formatDateKey,
   generateEmergencyCode,
   getSnoozeTierPolicy,
   isLockscreenPhase,
@@ -22,14 +31,22 @@ import {
   planAudioOnEnterCooling,
   planAudioOnSleepReady,
   planAudioOnWakeOrExit,
+  recordWaterCup,
   resolveNightSchedule,
   scheduleDelayedSleep,
+  setDaytimeDndUntil,
   settleNightSession,
   skipCoolingUnload,
+  skipDaytimePrompt,
+  snoozeDaytimePrompt,
+  startDaytimeRest,
   startInterrogation,
+  tickDaytimeBreak,
   tickNightSession,
   triggerEmergencyEscape,
   type AppSettings,
+  type DaytimeBreakKind,
+  type DaytimeBreakState,
   type InspirationNote,
   type InterrogationAnswer,
   type NightPhase,
@@ -52,6 +69,10 @@ import { AppTrayManager } from './tray.js';
 
 export class DesktopAppController {
   private data!: PersistedAppData;
+  private daytimeState!: DaytimeBreakState;
+  private lastTickAt: number = Date.now();
+  private daytimeRestCompletedAt: number | null = null;
+  private daytimePromptAlertAt: number | null = null;
   private realSessionBackup: NightSession | null = null;
   private emergencyCode: string = generateEmergencyCode();
   private lastSettledRecord: SleepDayRecord | null = null;
@@ -79,7 +100,16 @@ export class DesktopAppController {
 
     // Check abnormal termination or overnight sleep settlement on startup
     const now = Date.now();
+    this.lastTickAt = now;
+    const todayKey = formatDateKey(new Date(now));
+    this.daytimeState = createInitialDaytimeState(
+      now,
+      this.data.daytimeStats?.[todayKey],
+      this.data.daytimeRuntime,
+      this.data.settings.daytime,
+    );
     await this.reconcileStartupSession(now);
+    await this.syncMissedNights(now);
 
     // Apply login item setting
     this.syncLoginItemSetting();
@@ -169,6 +199,12 @@ export class DesktopAppController {
         ? computeCoolingProgress(session, this.data.settings, now)
         : null;
     const stats = computeLedgerStats(this.data.records, this.data.questions, now);
+    const daytimeSummary = computeDaytimeSummary(
+      this.daytimeState,
+      this.data.settings.daytime,
+      now,
+      schedule.bedtimeAt,
+    );
 
     return {
       now,
@@ -182,6 +218,10 @@ export class DesktopAppController {
       questions: this.data.questions,
       inspirations: this.data.inspirations,
       records: this.data.records,
+      daytime: this.daytimeState,
+      daytimeSummary,
+      daytimeRestCompletedAt: this.daytimeRestCompletedAt,
+      daytimePromptAlertAt: this.daytimePromptAlertAt,
       volume: this.nativeBridge.getCachedVolume(),
       keyboardHookActive: this.nativeBridge.isKeyboardHookActive(),
       emergencyCode: this.emergencyCode,
@@ -198,6 +238,9 @@ export class DesktopAppController {
 
   private async onTick(): Promise<void> {
     const now = Date.now();
+    const deltaSec = Math.max(0, Math.round((now - this.lastTickAt) / 1000));
+    this.lastTickAt = now;
+
     const current = this.getSession();
     const { session: next, previousPhase, phaseChanged } = tickNightSession(
       current,
@@ -209,6 +252,41 @@ export class DesktopAppController {
 
     if (phaseChanged) {
       await this.handlePhaseTransition(previousPhase, next.phase);
+      await this.repo.save(this.data);
+    }
+
+    // Backfill missed nights automatically when a new night cycle starts
+    if (!next.isSimulation && next.nightKey !== current.nightKey) {
+      await this.syncMissedNights(now);
+    }
+
+    // Advance daytime break rhythm (short eye/water breaks + long stretch breaks)
+    const sched = resolveNightSchedule(this.data.settings, now);
+    const idleSec = powerMonitor.getSystemIdleTime();
+    const prevPromptExpanded =
+      this.daytimeState.phase === 'DUE_PROMPT' && this.daytimeState.promptExpanded;
+    const daytimeTick = tickDaytimeBreak(
+      this.daytimeState,
+      this.data.settings.daytime,
+      {
+        now,
+        deltaSec,
+        idleSec,
+        nightPhase: this.getSession().phase,
+        plannedBedtimeAt: sched.bedtimeAt,
+      },
+    );
+    this.daytimeState = daytimeTick.state;
+    const nextPromptExpanded =
+      this.daytimeState.phase === 'DUE_PROMPT' && this.daytimeState.promptExpanded;
+    if (nextPromptExpanded && !prevPromptExpanded) {
+      this.daytimePromptAlertAt = now;
+    }
+    if (daytimeTick.restJustCompleted) {
+      this.daytimeRestCompletedAt = now;
+    }
+    if (daytimeTick.statsChanged) {
+      this.persistDaytimeTodayStats();
       await this.repo.save(this.data);
     }
 
@@ -227,6 +305,19 @@ export class DesktopAppController {
     }
 
     this.emitState();
+  }
+
+  private persistDaytimeTodayStats(): void {
+    if (!this.data.daytimeStats) {
+      this.data.daytimeStats = {};
+    }
+    this.data.daytimeStats[this.daytimeState.today.dayKey] = {
+      ...this.daytimeState.today,
+    };
+    this.data.daytimeRuntime = extractDaytimeRuntimeSnapshot(
+      this.daytimeState,
+      Date.now(),
+    );
   }
 
   private async handlePhaseTransition(prev: NightPhase, next: NightPhase): Promise<void> {
@@ -418,6 +509,10 @@ export class DesktopAppController {
       lockStrength: {
         ...this.data.settings.lockStrength,
         ...(patch.lockStrength ?? {}),
+      },
+      daytime: {
+        ...this.data.settings.daytime,
+        ...(patch.daytime ?? {}),
       },
       enableWarnings: {
         ...this.data.settings.enableWarnings,
@@ -930,11 +1025,179 @@ export class DesktopAppController {
     return this.buildState();
   }
 
+  private async syncMissedNights(now: number): Promise<void> {
+    const active = this.data.activeSession;
+    const excludeNightKey =
+      active &&
+      !active.isSimulation &&
+      active.phase === 'SLEEP_MONITORING'
+        ? active.nightKey
+        : undefined;
+
+    const res = backfillMissedNights(
+      this.data.records,
+      this.data.settings,
+      now,
+      {
+        firstUsedNightKey: this.data.firstUsedNightKey,
+        excludeNightKey,
+      },
+    );
+
+    const firstKeyChanged = this.data.firstUsedNightKey !== res.firstUsedNightKey;
+    if (res.addedKeys.length > 0 || firstKeyChanged) {
+      this.data.records = res.records;
+      this.data.firstUsedNightKey = res.firstUsedNightKey;
+      await this.repo.save(this.data);
+    }
+  }
+
+  async backfillNightRecordAction(
+    nightKey: string,
+    tier: 'perfect' | 'overdraft' | 'missed',
+  ): Promise<ActionResult> {
+    const res = applyManualBackfillRecord(
+      this.data.records,
+      nightKey,
+      tier,
+      this.data.settings,
+    );
+    if (!res.ok) {
+      return { ok: false, reason: res.reason };
+    }
+    this.data.records = res.records;
+    await this.saveAndLog('SLEEP_RECORD_SETTLED', {
+      nightKey,
+      tier,
+      manualBackfill: tier !== 'missed',
+    });
+    this.emitState();
+    return { ok: true };
+  }
+
   hideWarningWindow(): void {
     this.windows.hideWarningOverlayTemporarily();
   }
 
+  // --- Daytime Break Actions (Short Eye/Water + Long Stretch) ---
+
+  async startDaytimeRestAction(kind?: DaytimeBreakKind): Promise<DesktopAppState> {
+    this.daytimeState = startDaytimeRest(
+      this.daytimeState,
+      this.data.settings.daytime,
+      Date.now(),
+      { kind },
+    );
+    this.emitState();
+    return this.buildState();
+  }
+
+  async snoozeDaytimePromptAction(): Promise<DesktopAppState> {
+    this.daytimeState = snoozeDaytimePrompt(
+      this.daytimeState,
+      this.data.settings.daytime,
+      Date.now(),
+    );
+    this.emitState();
+    return this.buildState();
+  }
+
+  async skipDaytimePromptAction(): Promise<DesktopAppState> {
+    const wasSim = this.daytimeState.isSimulation;
+    this.daytimeState = skipDaytimePrompt(
+      this.daytimeState,
+      this.data.settings.daytime,
+    );
+    if (!wasSim) {
+      this.persistDaytimeTodayStats();
+      await this.repo.save(this.data);
+    }
+    this.emitState();
+    return this.buildState();
+  }
+
+  async expandDaytimePromptAction(): Promise<DesktopAppState> {
+    this.daytimeState = expandDaytimePrompt(this.daytimeState);
+    this.emitState();
+    return this.buildState();
+  }
+
+  async endDaytimeRestAction(markCompleted?: boolean): Promise<DesktopAppState> {
+    const res = endDaytimeRest(
+      this.daytimeState,
+      this.data.settings.daytime,
+      Date.now(),
+      markCompleted,
+    );
+    this.daytimeState = res.state;
+    if (res.statsChanged) {
+      this.persistDaytimeTodayStats();
+      await this.repo.save(this.data);
+    }
+    this.emitState();
+    return this.buildState();
+  }
+
+  async addWaterCupAction(delta = 1): Promise<DesktopAppState> {
+    this.daytimeState = recordWaterCup(this.daytimeState, delta);
+    this.persistDaytimeTodayStats();
+    await this.repo.save(this.data);
+    this.emitState();
+    return this.buildState();
+  }
+
+  async setDaytimeDndAction(
+    preset: number | 'today' | null,
+  ): Promise<DesktopAppState> {
+    const now = Date.now();
+    let untilAt: number | null = null;
+    if (preset === 'today') {
+      const endOfDay = new Date(now);
+      endOfDay.setHours(23, 59, 59, 999);
+      untilAt = endOfDay.getTime();
+    } else if (typeof preset === 'number' && preset > 0) {
+      untilAt = now + preset * 60_000;
+    }
+    this.daytimeState = setDaytimeDndUntil(this.daytimeState, untilAt);
+    this.emitState();
+    return this.buildState();
+  }
+
+  lockWorkstationForDaytimeAction(): ActionResult {
+    const ok = this.nativeBridge.lockWorkstation();
+    return ok ? { ok: true } : { ok: false, reason: '调用 Windows 锁屏失败' };
+  }
+
+  async previewDaytimePromptAction(
+    kind: DaytimeBreakKind = 'short',
+  ): Promise<DesktopAppState> {
+    this.daytimeState = createDaytimePromptSimulation(
+      this.daytimeState,
+      Date.now(),
+      kind,
+    );
+    this.emitState();
+    return this.buildState();
+  }
+
+  async previewDaytimeRestAction(
+    kind: DaytimeBreakKind = 'short',
+  ): Promise<DesktopAppState> {
+    this.daytimeState = startDaytimeRest(
+      this.daytimeState,
+      this.data.settings.daytime,
+      Date.now(),
+      { kind, isSimulation: true },
+    );
+    this.emitState();
+    return this.buildState();
+  }
+
   dispose(): void {
+    if (this.daytimeState && this.data) {
+      this.persistDaytimeTodayStats();
+      void this.repo.save(this.data);
+    }
     if (this.tickTimer) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;

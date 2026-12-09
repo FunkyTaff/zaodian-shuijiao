@@ -381,6 +381,71 @@ export class BreathingAudioEngine {
   }
 
   /**
+   * 白天中场休整卡片弹出时的柔和单音轻提醒（不刺耳、避免错过视觉浮窗）
+   */
+  playDaytimePromptChime(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1200, now);
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(440, now); // Soft A4
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.065, now + 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.7);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.75);
+  }
+
+  /**
+   * 白天中场休整结束时的极轻双音正弦提示音（柔和不刺耳，闭眼或起身接水时可听见）
+   */
+  playDaytimeEndChime(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 392.0, offset: 0, dur: 0.75, peak: 0.085 }, // G4
+      { freq: 523.25, offset: 0.22, dur: 1.15, peak: 0.095 }, // C5
+    ];
+
+    for (const n of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, now + n.offset);
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, now + n.offset);
+
+      gain.gain.setValueAtTime(0.0001, now + n.offset);
+      gain.gain.linearRampToValueAtTime(n.peak, now + n.offset + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.offset + n.dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now + n.offset);
+      osc.stop(now + n.offset + n.dur + 0.05);
+    }
+  }
+
+  /**
    * 开关柔和低频棕噪音（类似夜晚细雨/低风）
    */
   setAmbientNoise(enabled: boolean): void {
