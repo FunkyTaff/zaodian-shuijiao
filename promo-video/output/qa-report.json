@@ -1,0 +1,258 @@
+{
+  "faststart": true,
+  "moov": 36,
+  "mdat": 72184,
+  "frames": [
+    {
+      "name": "shot-01.png",
+      "frame": 0,
+      "seconds": 0
+    },
+    {
+      "name": "shot-02.png",
+      "frame": 113,
+      "seconds": 3.7667
+    },
+    {
+      "name": "shot-03.png",
+      "frame": 204,
+      "seconds": 6.8
+    },
+    {
+      "name": "shot-04.png",
+      "frame": 329,
+      "seconds": 10.9667
+    },
+    {
+      "name": "shot-05.png",
+      "frame": 409,
+      "seconds": 13.6333
+    },
+    {
+      "name": "shot-06.png",
+      "frame": 509,
+      "seconds": 16.9667
+    },
+    {
+      "name": "shot-07.png",
+      "frame": 539,
+      "seconds": 17.9667
+    },
+    {
+      "name": "shot-08.png",
+      "frame": 614,
+      "seconds": 20.4667
+    },
+    {
+      "name": "shot-09.png",
+      "frame": 646,
+      "seconds": 21.5333
+    },
+    {
+      "name": "shot-10.png",
+      "frame": 708,
+      "seconds": 23.6
+    },
+    {
+      "name": "shot-11.png",
+      "frame": 835,
+      "seconds": 27.8333
+    },
+    {
+      "name": "shot-12.png",
+      "frame": 901,
+      "seconds": 30.0333
+    },
+    {
+      "name": "shot-13.png",
+      "frame": 1027,
+      "seconds": 34.2333
+    },
+    {
+      "name": "shot-14.png",
+      "frame": 1167,
+      "seconds": 38.9
+    },
+    {
+      "name": "shot-15.png",
+      "frame": 1294,
+      "seconds": 43.1333
+    },
+    {
+      "name": "shot-16.png",
+      "frame": 1390,
+      "seconds": 46.3333
+    },
+    {
+      "name": "shot-17.png",
+      "frame": 1446,
+      "seconds": 48.2
+    },
+    {
+      "name": "shot-18.png",
+      "frame": 1494,
+      "seconds": 49.8
+    },
+    {
+      "name": "shot-19.png",
+      "frame": 1572,
+      "seconds": 52.4
+    },
+    {
+      "name": "shot-20.png",
+      "frame": 1690,
+      "seconds": 56.3333
+    },
+    {
+      "name": "shot-21.png",
+      "frame": 1824,
+      "seconds": 60.8
+    },
+    {
+      "name": "shot-22.png",
+      "frame": 1919,
+      "seconds": 63.9667
+    }
+  ],
+  "streams": [
+    {
+      "index": 0,
+      "codec_name": "h264",
+      "codec_long_name": "H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10",
+      "profile": "High",
+      "codec_type": "video",
+      "codec_tag_string": "avc1",
+      "codec_tag": "0x31637661",
+      "mime_codec_string": "avc1.640029",
+      "width": 1920,
+      "height": 1080,
+      "coded_width": 1920,
+      "coded_height": 1080,
+      "has_b_frames": 2,
+      "sample_aspect_ratio": "1:1",
+      "display_aspect_ratio": "16:9",
+      "pix_fmt": "yuv420p",
+      "level": 41,
+      "color_range": "tv",
+      "color_space": "bt709",
+      "chroma_location": "left",
+      "field_order": "progressive",
+      "is_avc": "true",
+      "nal_length_size": "4",
+      "id": "0x1",
+      "r_frame_rate": "30/1",
+      "avg_frame_rate": "30/1",
+      "time_base": "1/15360",
+      "start_pts": 0,
+      "start_time": "0.000000",
+      "duration_ts": 983040,
+      "duration": "64.000000",
+      "bit_rate": "4009630",
+      "bits_per_raw_sample": "8",
+      "nb_frames": "1920",
+      "extradata_size": 51,
+      "disposition": {
+        "default": 1,
+        "dub": 0,
+        "original": 0,
+        "comment": 0,
+        "lyrics": 0,
+        "karaoke": 0,
+        "forced": 0,
+        "hearing_impaired": 0,
+        "visual_impaired": 0,
+        "clean_effects": 0,
+        "attached_pic": 0,
+        "timed_thumbnails": 0,
+        "non_diegetic": 0,
+        "captions": 0,
+        "descriptions": 0,
+        "metadata": 0,
+        "dependent": 0,
+        "still_image": 0,
+        "multilayer": 0
+      },
+      "tags": {
+        "language": "und",
+        "handler_name": "VideoHandler",
+        "encoder": "Lavc63.1.100 libx264"
+      },
+      "side_data_list": [
+        {
+          "side_data_type": "ICC Profile"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "codec_name": "aac",
+      "codec_long_name": "AAC (Advanced Audio Coding)",
+      "profile": "LC",
+      "codec_type": "audio",
+      "codec_tag_string": "mp4a",
+      "codec_tag": "0x6134706d",
+      "mime_codec_string": "mp4a.40.2",
+      "sample_fmt": "fltp",
+      "sample_rate": "48000",
+      "channels": 2,
+      "channel_layout": "stereo",
+      "bits_per_sample": 0,
+      "initial_padding": 1024,
+      "id": "0x2",
+      "r_frame_rate": "0/0",
+      "avg_frame_rate": "0/0",
+      "time_base": "1/48000",
+      "start_pts": 0,
+      "start_time": "0.000000",
+      "duration_ts": 3072000,
+      "duration": "64.000000",
+      "bit_rate": "195868",
+      "nb_frames": "3001",
+      "extradata_size": 5,
+      "disposition": {
+        "default": 1,
+        "dub": 0,
+        "original": 0,
+        "comment": 0,
+        "lyrics": 0,
+        "karaoke": 0,
+        "forced": 0,
+        "hearing_impaired": 0,
+        "visual_impaired": 0,
+        "clean_effects": 0,
+        "attached_pic": 0,
+        "timed_thumbnails": 0,
+        "non_diegetic": 0,
+        "captions": 0,
+        "descriptions": 0,
+        "metadata": 0,
+        "dependent": 0,
+        "still_image": 0,
+        "multilayer": 0
+      },
+      "tags": {
+        "language": "und",
+        "handler_name": "SoundHandler"
+      }
+    }
+  ],
+  "format": {
+    "filename": "output/zaodian-shuijiao-x-promo.mp4",
+    "nb_streams": 2,
+    "nb_programs": 0,
+    "nb_stream_groups": 0,
+    "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
+    "format_long_name": "QuickTime / MOV",
+    "start_time": "0.000000",
+    "duration": "64.000000",
+    "size": "33716697",
+    "bit_rate": "4214587",
+    "probe_score": 100,
+    "tags": {
+      "major_brand": "isom",
+      "minor_version": "512",
+      "compatible_brands": "isomiso2avc1mp41",
+      "encoder": "Lavf63.1.100"
+    }
+  }
+}

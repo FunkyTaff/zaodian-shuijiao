@@ -1,0 +1,20 @@
+{
+  "name": "promo-video",
+  "version": "1.0.0",
+  "description": "Windows v1.1.1 product film for X",
+  "main": "render.cjs",
+  "scripts": {
+    "render": "node render.cjs",
+    "preview": "node render.cjs preview 0 3.7 7 11 13 16 20 21.5 23 29 34 39 43 46 50 52 56 62",
+    "qa": "node qa.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "lucide": "^0.475.0",
+    "playwright-core": "^1.66.1"
+  },
+  "private": true
+}

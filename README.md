@@ -1,12 +1,44 @@
-# 早点睡觉（Zaodian Shuijiao）
+<div align="center">
 
-面向深夜高频创作与 AI 心流人群的 **Windows 极简暗夜防熬夜锁屏工具**（核心逻辑与数据协议完全跨端解耦，后续拓展至 Android 端）。
+# 早点睡觉 · Zaodian Shuijiao
 
-不追求“绝对越不了狱的电子牢笼”，而是通过 **倒推三段预警 → 5 分钟冷静期（灵感卸载 + 中文正念呼吸引导 + 轻音乐铺底）→ 清醒拷问 → 闹钟式阶梯贪睡与单任务承诺 → 睡眠账本与次日静置结算**，打断深夜“再跑一轮就睡”的成瘾循环，防止连续熬夜直至生病。
+**面向深夜高频创作与 AI 心流人群的 Windows 极简暗夜防熬夜锁屏工具**
 
-👉 **免安装直接下载**：前往 [GitHub Releases](https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest) 下载 Windows 便携版 `.exe` 或绿色解压版 `.zip`（无需安装、无需管理员权限、不修改系统注册表）。
+<p>
+  <strong>简体中文</strong> ·
+  <a href="./README.zh-TW.md">繁體中文</a> ·
+  <a href="./README.en.md">English</a> ·
+  <a href="./README.ja.md">日本語</a>
+</p>
 
-完整产品与跨端架构设计文档见 [docs/DESIGN.md](./docs/DESIGN.md)。
+<p>
+  <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
+  <img src="https://img.shields.io/badge/Version-v1.1.1-73DACA?style=flat-square" alt="v1.1.1" />
+  <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
+</p>
+
+<a href="https://github.com/FunkyTaff/zaodian-shuijiao/raw/main/promo-video/output/zaodian-shuijiao-x-promo.mp4">
+  <img src="./promo-video/output/readme-cover.jpg" alt="早点睡觉 v1.1.1 演示视频封面" width="100%" />
+</a>
+
+<p>
+  <sub>
+    点击封面播放 64 秒完整产品演示视频（1080p MP4） ·
+    <a href="./promo-video/output/zaodian-shuijiao-x-promo.mp4">查看仓库视频文件</a> ·
+    <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest">免安装下载 Windows 版</a>
+  </sub>
+</p>
+
+</div>
+
+---
+
+不追求「绝对越不了狱的电子牢笼」，而是通过 **倒推三段预警 → 5 分钟冷静期（灵感卸载 + 中文正念呼吸引导 + 轻音乐铺底）→ 清醒拷问 → 闹钟式阶梯贪睡与单任务承诺 → 白天中场休整 → 诚实睡眠账本与次日静置结算**，打断深夜「再跑一轮就睡」的成瘾循环，防止连续熬夜直至生病。
+
+> 👉 **免安装直接下载**：前往 [GitHub Releases](https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest) 下载 Windows 便携版 `.exe` 或绿色解压版 `.zip`（无需安装、无需管理员权限、不修改系统注册表，始终保留 `Ctrl+Alt+Del` 与物理音量键安全兜底）。
+>
+> 📖 完整产品与跨端架构设计文档见 [docs/DESIGN.md](./docs/DESIGN.md)。
 
 ---
 
@@ -19,7 +51,7 @@
   - 剩余 5 分钟：顶部居中常驻秒级倒数条，平滑收尾。
 - **全屏冷静期 + 完整引导音频 + 全程常驻灵感投递箱**：
   - **100% 全屏覆盖（支持多显示器）**：隐藏主/副屏 Windows 任务栏并启用平衡模式键钩（拦截 `Win`、`Alt+Tab`、`Alt+Esc`、`Ctrl+Esc`，始终放行物理音量键与 `Ctrl+Alt+Del`，内置管道 + 父进程看门狗确保永不卡死键盘）。
-  - **内置离线引导音频 & 钢琴铺底**：内置 UCLA 正念中心官方普通话《呼吸引导》（5分33秒）与《身体扫描》（4分09秒），全程叠加低音量萨蒂《吉诺佩蒂第一号》轻音乐铺底；自动适配长音频完整放完不掐断，并支持导入本地 `.mp3 / .ogg / .wav / .m4a / .flac`。
+  - **内置离线引导音频 & 钢琴铺底**：内置 UCLA 正念中心官方普通话《呼吸引导》（5 分 33 秒）与《身体扫描》（4 分 09 秒），全程叠加低音量萨蒂《吉诺佩蒂第一号》轻音乐铺底；自动适配长音频完整放完不掐断，并支持导入本地 `.mp3 / .ogg / .wav / .m4a / .flac`。
   - **全程常驻灵感投递箱**：锁屏任意阶段左下角均可随时记录突发灵感，自动写入本地 `inspirations/YYYY-MM-DD.md`，不用掏出手机或解锁电脑。
 - **双向同步 Windows 系统音量 & 入睡自动静音**：
   - 锁屏右上角与主面板均可实时拖动同步 Windows 系统主音量。
@@ -45,8 +77,9 @@
 ```text
 早点睡觉/
 ├── docs/DESIGN.md              # 产品与跨端架构设计文档
+├── promo-video/                # 产品宣传演示视频工程、成品 MP4、封面与推文素材
 ├── .github/workflows/          # GitHub Actions CI & Windows 自动发版工作流
-├── packages/core/              # 100% 平台无关纯 TypeScript 核心（未来 Android 端直接复用）
+├── packages/core/              # 100% 平台无关纯 TypeScript 核心（跨端解耦）
 │   └── src/
 │       ├── schedule/           # 入睡时间倒推、工作日/周末调度、临阵改表锁定
 │       ├── state-machine/      # 每晚状态流转与音频时长适配
@@ -94,7 +127,7 @@ npm run package:win
 ```
 
 ### 自动发布 GitHub Release
-推送符合 `v*` 格式的 Tag（例如 `git tag v1.0.1 && git push origin v1.0.1`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
+推送符合 `v*` 格式的 Tag（例如 `git tag v1.1.1 && git push origin v1.1.1`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
 
 ---
 
