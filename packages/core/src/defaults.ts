@@ -192,6 +192,21 @@ export function createDefaultQuestions(now = Date.now()): QuestionItem[] {
       category: 'impulse',
       highImpact: false,
     },
+    {
+      text: '大睡理论提醒你：AI 负责卷，人负责睡。你今晚熬夜死磕的这几行代码或工作流，过两个月更强的模型可能三秒就写完了——真值得拿健康抢跑吗？',
+      category: 'impulse',
+      highImpact: true,
+    },
+    {
+      text: '你现在是在做真正不可替代的创造，还是在替 AI 焦虑买单？把更好的身体留给更强的模型，今晚先收手行不行？',
+      category: 'health',
+      highImpact: true,
+    },
+    {
+      text: '手头这件事能不能先攒成一笔「技术顺差」，留给明天清醒的自己和未来的 AI？如果不能，写清楚它到底哪里非今晚不可。',
+      category: 'tomorrow',
+      highImpact: false,
+    },
   ];
 
   return seeds.map((item, idx) => ({

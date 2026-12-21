@@ -44,7 +44,6 @@ import {
   tickDaytimeBreak,
   tickNightSession,
   triggerEmergencyEscape,
-  type AppSettings,
   type DaytimeBreakKind,
   type DaytimeBreakState,
   type InspirationNote,
@@ -60,6 +59,7 @@ import {
 import type {
   ActionResult,
   DesktopAppState,
+  DesktopSettings,
   SimulationTarget,
 } from '../shared/ipc.js';
 import { DesktopJsonRepository } from './storage.js';
@@ -495,7 +495,7 @@ export class DesktopAppController {
     return this.nativeBridge.sleepSystem();
   }
 
-  async updateSettings(patch: Partial<AppSettings>): Promise<DesktopAppState> {
+  async updateSettings(patch: Partial<DesktopSettings>): Promise<DesktopAppState> {
     const prevTrack = this.data.settings.audio.coolingAudioTrack;
     const prevAudioEnabled = this.data.settings.audio.enableBreathingAudio;
 
@@ -532,9 +532,15 @@ export class DesktopAppController {
       );
     }
 
-    this.syncLoginItemSetting();
-    this.syncSideEffectsForCurrentPhase();
-    await this.saveAndLog('SETTINGS_UPDATED', { keys: Object.keys(patch) });
+    // Changing the artwork must not touch Windows startup, keyboard hooks or power state.
+    const keys = Object.keys(patch);
+    const visualOnly = keys.length > 0 &&
+      keys.every((key) => ['nightScene', 'showNightIntro', 'moonChime'].includes(key));
+    if (!visualOnly) {
+      this.syncLoginItemSetting();
+      this.syncSideEffectsForCurrentPhase();
+    }
+    await this.saveAndLog('SETTINGS_UPDATED', { keys });
     this.emitState();
     return this.buildState();
   }

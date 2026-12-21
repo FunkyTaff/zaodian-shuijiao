@@ -13,18 +13,18 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.1.1-73DACA?style=flat-square" alt="v1.1.1" />
+  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <a href="https://github.com/FunkyTaff/zaodian-shuijiao/raw/main/promo-video/output/zaodian-shuijiao-x-promo.mp4">
-  <img src="./promo-video/output/readme-cover.jpg" alt="早點睡覺 v1.1.1 演示影片封面" width="100%" />
+  <img src="./promo-video/output/readme-cover.jpg" alt="早點睡覺 v1.2.0 × 大睡理論演示影片封面" width="100%" />
 </a>
 
 <p>
   <sub>
-    點擊封面播放 64 秒完整產品演示影片（1080p MP4） ·
+    點擊封面播放 49 秒「早點睡覺 × 大睡理論」產品演示影片（1080p MP4） ·
     <a href="./promo-video/output/zaodian-shuijiao-x-promo.mp4">檢視儲存庫影片檔</a> ·
     <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest">免安裝下載 Windows 版</a>
   </sub>
@@ -44,6 +44,9 @@
 
 ## 核心特色
 
+- **像素夜班場景 & 「大睡理論」隱藏彩蛋（V1.2 新增）**：
+  - **可互動的像素夜班陪伴**：新增可跳過/重看的 2.35 秒像素夜景開場封面；主面板內嵌熟睡像素橘貓（點擊會睜眼冒愛心）與值守螢幕的夜班 Agent 機器人（點擊會笑著招手）；冷靜期完成與定時電源護航自動聯動角色狀態，靜置 12 秒後自動漸暗並停止全部動畫，視窗隱藏自動暫停不耗電。偏好設定支援 **動態 / 靜態 / 關閉** 三檔及獨立的啟動封面與月亮輕音開關。
+  - **五連點月亮彩蛋與防誤觸保護**：連點左上角月亮 Logo **5 次**響起五聲琴音，彈出《大睡理論 · 桌面端實踐認證》像素插畫證書（依真實帳本動態評定稱號並輪播大睡箴言）；拷問題庫新增 3 道大睡理論靈魂拷問；彩蛋與白天「現在就睡」皆具備二次確認防誤觸鎖死。
 - **目標入睡時間倒推（預設提前 1 小時）**：設定平日 / 週末目標入睡時間與睡前緩衝時長，自動倒推關電腦時間；進入 30 分鐘預警視窗後自動鎖定當晚時間表，防止臨陣改表。
 - **三段式非侵入預警**：
   - 剩餘 30 分鐘：螢幕邊緣極輕暖色濾鏡 + 角落輕提示（停止開新坑）。
@@ -127,7 +130,7 @@ npm run package:win
 ```
 
 ### 自動發布 GitHub Release
-推送符合 `v*` 格式的 Tag（例如 `git tag v1.1.1 && git push origin v1.1.1`），GitHub Actions 會自動於 `windows-latest` 編譯測試並發布可攜版 `.exe` 與綠色版 `.zip` 至 Releases；亦可於儲存庫 Actions 頁面的 `Release Windows` 工作流中手動觸發。
+推送符合 `v*` 格式的 Tag（例如 `git tag v1.2.0 && git push origin v1.2.0`），GitHub Actions 會自動於 `windows-latest` 編譯測試並發布可攜版 `.exe` 與綠色版 `.zip` 至 Releases；亦可於儲存庫 Actions 頁面的 `Release Windows` 工作流中手動觸發。
 
 ---
 

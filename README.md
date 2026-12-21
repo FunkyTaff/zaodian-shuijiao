@@ -13,18 +13,18 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.1.1-73DACA?style=flat-square" alt="v1.1.1" />
+  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <a href="https://github.com/FunkyTaff/zaodian-shuijiao/raw/main/promo-video/output/zaodian-shuijiao-x-promo.mp4">
-  <img src="./promo-video/output/readme-cover.jpg" alt="早点睡觉 v1.1.1 演示视频封面" width="100%" />
+  <img src="./promo-video/output/readme-cover.jpg" alt="早点睡觉 v1.2.0 × 大睡理论演示视频封面" width="100%" />
 </a>
 
 <p>
   <sub>
-    点击封面播放 64 秒完整产品演示视频（1080p MP4） ·
+    点击封面播放 49 秒「早点睡觉 × 大睡理论」产品演示视频（1080p MP4） ·
     <a href="./promo-video/output/zaodian-shuijiao-x-promo.mp4">查看仓库视频文件</a> ·
     <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest">免安装下载 Windows 版</a>
   </sub>
@@ -44,6 +44,9 @@
 
 ## 核心特性
 
+- **像素夜班场景 & 「大睡理论」隐藏彩蛋（V1.2 新增）**：
+  - **可互动的像素夜班陪伴**：新增可跳过/重看的 2.35 秒像素夜景开场封面；主面板内嵌呼呼大睡的像素橘猫（点击会睁眼冒爱心）与值守屏幕的夜班 Agent 机器人（点击会笑着招手）；冷静期完成与定时电源护航自动切换角色陪伴状态，静置 12 秒后自动渐暗并停止全部动画，窗口隐藏或移出视口自动暂停零空耗。偏好设置支持 **动态 / 静态 / 关闭** 三档及独立的启动封面与月亮轻音开关。
+  - **五连点月亮彩蛋与防误触保护**：连续点击左上角月亮 Logo **5 次**响起五声琴音，弹出《大睡理论 · 桌面端践行认证》像素插画证书（按真实账本动态评定从「高危熬夜样本」到「大睡理论首席院士」称号、展示睡眠红利与大睡箴言）；拷问题库新增 3 道大睡理论灵魂拷问；彩蛋与白天「现在就睡」均带二次确认防误触锁死。
 - **目标入睡时间倒推（默认提前 1 小时）**：设置工作日 / 周末目标入睡时间与睡前缓冲时长，自动倒推关电脑时间；进入 30 分钟预警窗口后自动锁定当晚时间表，防止临阵改表。
 - **三段式非侵入预警**：
   - 剩余 30 分钟：屏幕边缘极轻暖色滤镜 + 角落轻提示（停止开新坑）。
@@ -127,7 +130,7 @@ npm run package:win
 ```
 
 ### 自动发布 GitHub Release
-推送符合 `v*` 格式的 Tag（例如 `git tag v1.1.1 && git push origin v1.1.1`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
+推送符合 `v*` 格式的 Tag（例如 `git tag v1.2.0 && git push origin v1.2.0`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
 
 ---
 

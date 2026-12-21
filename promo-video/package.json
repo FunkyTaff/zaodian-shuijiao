@@ -1,20 +1,29 @@
 {
   "name": "promo-video",
   "version": "1.0.0",
-  "description": "Windows v1.1.1 product film for X",
+  "description": "早点睡觉 | The Great Sleep Theory · Windows product film for X",
   "main": "render.cjs",
   "scripts": {
+    "capture": "node capture.cjs",
+    "preview": "node studio.cjs",
     "render": "node render.cjs",
-    "preview": "node render.cjs preview 0 3.7 7 11 13 16 20 21.5 23 29 34 39 43 46 50 52 56 62",
-    "qa": "node qa.cjs"
+    "qa": "node qa.cjs --sheets",
+    "playback": "node playback.cjs",
+    "build": "npm run capture && npm run render && npm run qa"
   },
   "keywords": [],
   "author": "",
   "license": "MIT",
   "type": "commonjs",
   "dependencies": {
+    "@tailwindcss/oxide": "4.3.5",
+    "esbuild": "0.25.12",
     "lucide": "^0.475.0",
-    "playwright-core": "^1.66.1"
+    "lucide-react": "0.475.0",
+    "playwright-core": "^1.66.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
   },
   "private": true
 }

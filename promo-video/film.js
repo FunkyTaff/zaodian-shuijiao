@@ -1,283 +1,340 @@
-'use strict';
-const canvas=document.querySelector('canvas'), g=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
-const W=1920,H=1080,PI=Math.PI,TAU=PI*2, C='#7aa2f7', B='#a8c8ff', T='#73daca', A='#e0af68', R='#f7768e', F='#f1f5ff', M='#a4b2cc', dim='#77859f', K='#0b0d12', panel='#121620', border='#ffffff20';
-const ui='"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif',mono='"Cascadia Mono","Microsoft YaHei UI",monospace';
-let time, audit=[], scene;
-const icon=new Image;icon.src='icon.png';
-const sat=x=>Math.min(1,Math.max(0,x)),smooth=x=>sat(x)**2*(3-2*sat(x)),pop=x=>1-(1-sat(x))**4, mix=(a,b,t)=>a+(b-a)*t, pad=n=>String(n).padStart(2,'0'),mmss=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60));
-const withA=(alpha,fn)=>{if(alpha<=0)return;g.save();g.globalAlpha*=sat(alpha);fn();g.restore()};
-function tx(x,y,scale,fn,angle=0){g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);fn();g.restore()}
-function rise(s,fn,delay=0,d=.52,dy=34){let p=pop((s-delay)/d);withA(p,()=>tx(0,(1-p)*dy,1,fn))}
-function text(str,x,y,sz,col=F,wt=400,align='left',font=ui,max=1910,track=0){
-  g.font=wt+' '+sz+'px '+font;g.textAlign=align;g.textBaseline='middle';g.fillStyle=col;g.letterSpacing=track+'px';
-  const w=g.measureText(str).width;if(w>max+.1&&window.check)audit.push([time,str,w,max]);
-  g.fillText(str,x,y,max);g.letterSpacing='0px';return Math.min(w,max)
+'use strict'
+const mint='#8cf6d8',honey='#ffd588',cream='#fff4d8',ice='#abc5ff',salmon='#ff9a92',haze='#bbc3e3'
+const shots={}
+function big(str,x,y,size,fill,align='left',max=1800,lean=0){
+ g.save();g.translate(x,y);g.transform(1,0,lean,1,0,0)
+ text(str,0,size*.061,size,'#151329',950,align,ui,max,-size*.035)
+ text(str,0,0,size,fill,950,align,ui,max,-size*.035)
+ g.restore()
 }
-function mid(s,x,y,size,col=F,wt=400,font=ui,max=1900,track=0){return text(s,x,y,size,col,wt,'center',font,max,track)}
-function box(x,y,w,h,r,bg,stroke,sw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(bg){g.fillStyle=bg;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke()}}
-function line(x,y,u,v,c,l=1){g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=l;g.stroke()}
-function cir(x,y,r,bg,stroke,sw=1,a=0,b=TAU){g.beginPath();g.arc(x,y,r,a,b);if(bg){g.fillStyle=bg;g.fill()}if(stroke){g.strokeStyle=stroke;g.lineWidth=sw;g.stroke()}}
-function glow(x,y,r,c,a){let q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,c);q.addColorStop(1,c+'00');withA(a,()=>box(x-r,y-r,r*2,r*2,0,q))}
-function grad(x,y,x2,y2,stops){let q=g.createLinearGradient(x,y,x2,y2);stops.forEach((v,i)=>q.addColorStop(i/(stops.length-1),v));return q}
-function ico(id,x,y,d,c=B,sw=1.7){
-  tx(x-d/2,y-d/2,d/24,()=>{g.lineCap='round';g.lineJoin='round';g.strokeStyle=c;g.lineWidth=sw;
-  for(const [type,a] of lucide[id]){let p=new Path2D(a.d||'');if(type==='circle')p.arc(+a.cx,+a.cy,+a.r,0,TAU);
-  if(type==='ellipse')p.ellipse(+a.cx,+a.cy,+a.rx,+a.ry,0,0,TAU);
-  if(type==='rect')p.roundRect(+a.x,+a.y,+a.width,+a.height,+a.rx||0);
-  if(type==='line'){p.moveTo(+a.x1,+a.y1);p.lineTo(+a.x2,+a.y2)}
-  if(type==='polyline'||type==='polygon'){let vs=a.points.split(/[ ,]+/).map(Number);for(let j=0;j<vs.length;j+=2)p.lineTo(vs[j],vs[j+1]);if(type==='polygon')p.closePath()}g.stroke(p)}})
+function headingMark(x,y){
+ ico('MoonStar',x+21,y,43,honey,2.2)
+ text('大睡理论',x+60,y,37,cream,800,'left',ui,430,2)
+ line(x+244,y-14,x+244,y+15,'#8185b8',2)
+ text('THE GREAT SLEEP THEORY',x+275,y+1,26,'#b2b4de',560,'left',mono,570,1.7)
 }
-function chip(x,y,w,h,str,c=B,bg=c+'16',stroke=c+'55',sz=25,id=''){box(x,y,w,h,Math.min(h/2,16),bg,stroke);if(id)ico(id,x+33,y+h/2,sz,c);mid(str,x+w/2+(id?17:0),y+h/2,sz,c,550,ui,w-(id?62:20))}
-function card(x,y,w,h,r=30,b=border,bg=panel){g.save();g.shadowBlur=52;g.shadowOffsetY=23;g.shadowColor='#00000044';box(x,y,w,h,r,bg);g.restore();box(x,y,w,h,r,null,b,2)}
-function type(s,str,x,y,sz,c=F,d=1.5){let k=Math.floor(str.length*sat(s/d)),w=text(str.slice(0,k),x,y,sz,c,450);if(s<d||Math.sin(s*7)>0)box(x+w+5,y-sz*.47,3,sz,1,c)}
-function star(x,y,r,col=F){tx(x,y,r,()=>{g.beginPath();g.moveTo(0,-1.3);for(let i=0;i<4;i++){g.quadraticCurveTo(.07,-.07,1.3,0);g.rotate(PI/2)}g.fillStyle=col;g.fill()})}
-let seed=32;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
-const stars=Array.from({length:192},()=>[rnd()*W,rnd()*H,rnd()*1.7+.35,rnd()*6.28]);
-function night(c=C,v=1){
- box(0,0,W,H,0,K);glow(1420+Math.sin(time*.28)*130,404,1060,c,.119*v);glow(120,1060,850,'#375492',.105*v);
- withA(v,()=>{for(const [x,y,r,k] of stars){let px=(x+time*(.85+r*.5))%W,py=y+Math.sin(time*.35+k)*4;withA(.37+.21*Math.sin(time*1.25+k*4),()=>{if(k>6.05)star(px,py,r*2.2,B);else cir(px,py,r,'#abcaff')})}})
+function office(s,mode){
+ room.paint(time,'office')
+ let end=mode==='end'
+ if(!end){
+ headingMark(106,183)
+ big('AI 负责卷，',99,375,151,mint,'left',850,-.055)
+ let u=mode==='cover'?1:pop((s-.22)/.62)
+ withA(.95+.05*u,()=>big('人负责睡。',97,574+16*(1-u),151,cream,'left',850,-.055))
+ rise(mode==='cover'?2:s,()=>{g.drawImage(icon,102,741,75,75)
+ text('早点睡觉',196,775,40,F,750)
+ text('Windows 防熬夜锁屏工具',394,778,31,haze,480)},.62,.5,28)
+ }else{
+ box(0,0,1065,1080,0,grad(555,0,1065,0,['#10132b99','#10132b85','#10132b00']))
+ headingMark(104,169)
+ big('把更好的身体，',95,333,103,cream,'left',837,-.05)
+ big('留给更强的模型。',95,478,103,honey,'left',857,-.05)
+ g.drawImage(icon,100,606,73,73)
+ text('早点睡觉',193,640,42,F,780);text('Windows  ·  免费开源',396,641,32,ice,580)
+ rise(s,()=>{
+   box(86,748,904,102,24,'#111632','#8789b4',2)
+   ico('Github',140,800,48,cream)
+   text('github.com/FunkyTaff/zaodian-shuijiao',188,798,34,cream,550,'left',mono,770)
+   text('Releases 下载    ·    免安装 .exe 或 .zip',106,905,30,haze,520)
+ },.26,.55,40)
+ }
 }
-// Continuous parametric wave field. Lines travel independently, like a slowly turning record.
-function sea(y,c=C,opacity=1){withA(opacity,()=>{for(let i=0;i<39;i++){
- let f=i/38; g.beginPath();for(let x=-8;x<=W+12;x+=12){const v=x/W;
- let yy=y+f*183+Math.sin(v*5.5+f*2.7+time*.32)*56+Math.cos(v*8.3-f*2.3-time*.25)*36+Math.sin(v*3+f*3.2)*42;
- g.lineTo(x,yy)}g.lineWidth=i%8===0?1.55:1;g.strokeStyle=c+(i%8===0?'47':'26');g.stroke()}})}
-function spark(x,y,r,c){glow(x,y,r*5,c,.35);star(x,y,r,c)}
-function orbit(x,y,r,k=1,clock=false){
- tx(x,y,k,()=>{
- glow(0,0,r*1.7,C,.19);
- for(let i=0;i<3;i++)cir(0,0,r*(.91+i*.15),null,i===1?'#a8c8ff40':'#a8c8ff22',1.4);
- for(let i=0;i<120;i++){let a=i*TAU/120,b=r*1.06-6,h=i%10===0?22:i%5===0?14:7;line(Math.cos(a)*b,Math.sin(a)*b,Math.cos(a)*(b-h),Math.sin(a)*(b-h),i%10===0?'#b3cfffaa':'#91b2f553',i%10===0?2:1.4)}
- let a=time*.32-2;cir(0,0,r*1.06,null,C,3,a-.85,a);cir(r*1.06*Math.cos(a),r*1.06*Math.sin(a),6,F);glow(r*1.06*Math.cos(a),r*1.06*Math.sin(a),35,C,.68);
- if(clock)return;
- // A crescent cut from intersecting circular arcs, with a moving field of etched contour lines.
- tx(-7,3+8*Math.sin(time*.85),r/340,()=>{
- const p=new Path2D();p.moveTo(19,-235);p.bezierCurveTo(-119,-242,-247,-145,-247,-4);p.bezierCurveTo(-247,133,-143,242,-7,242);p.bezierCurveTo(93,242,184,187,222,96);p.bezierCurveTo(132,154,25,136,-32,65);p.bezierCurveTo(-113,-32,-88,-163,19,-235);p.closePath();
- g.save();g.shadowColor='#548dfc99';g.shadowBlur=58;g.fillStyle=grad(-165,-160,80,236,['#e7f6ff','#92b9ff','#4878d8','#244783']);g.fill(p);g.restore();
- g.save();g.clip(p);for(let i=0;i<65;i++){g.beginPath();for(let x=-255;x<241;x+=6)g.lineTo(x,i*6.3-95+42*Math.cos(x*.014+i*.046+time*.29)+25*Math.sin(x*.023-i*.07));g.strokeStyle='#ffffff39';g.lineWidth=1.15;g.stroke()}g.restore();
- g.strokeStyle='#d6e8ff';g.lineWidth=2;g.stroke(p);
- spark(105,-104,35+3*Math.sin(time*2),F);spark(182,-33,12,B);spark(56,-14,8,B);
- });
- tx(0,0,1,()=>{g.beginPath();g.ellipse(0,0,r*1.37,r*.25,0,.12,3.18);g.strokeStyle=grad(-r,0,r,0,['#7199ff33','#d4e6ff','#8eaffb66']);g.lineWidth=2;g.stroke();let t=1.47+.78*Math.cos(time*.49);spark(r*1.37*Math.cos(t),r*.25*Math.sin(t),9,'#edf8ff')},-.38)
+
+
+
+// Elements are keyed to integer frames, 20 frames per beat at 90 bpm.
+function frameBase(name,tint=ice,example=false,darkness=.44){
+ room.paint(time,'city')
+ box(0,0,W,H,0,grad(0,0,0,1080,['#0a102464','#0e102afb','#11132fe0','#14143135']))
+ withA(darkness,()=>box(0,0,W,H,0,'#0b0c21'))
+ glow(989,469,1100,tint,.076)
+ room.paint(time,'stars')
+ topLine(name,tint,example)
+}
+function topLine(name,color,example=false){
+ g.drawImage(icon,89,53,60,60)
+ text('早点睡觉',164,80,30,'#f4f1fc',740)
+ text(' /  Windows',299,82,25,'#a3afd0',500,'left',mono)
+ if(example)text('示例记录',493,80,24,'#a5afcd',450)
+ text(name,1818,80,28,color,700,'right',ui,825,2)
+}
+function pointer(x,y,pulse,col=cream){
+ if(pulse>=0&&pulse<.52)withA(1-pulse/.52,()=>{
+  const r=11+pop(pulse/.52)*61
+  cir(x,y,r,null,col,4);glow(x,y,91,col,.3)
+ })
+ tx(x,y,1-.27*Math.exp(-(((pulse-.028)/.074)**2)),()=>{
+  let p=new Path2D('M0 0 L10 55 L22 40 L34 64 L47 57 L33 34 L54 33 Z')
+  g.shadowColor='#03041188';g.shadowBlur=11;g.shadowOffsetY=6;g.lineJoin='round';g.strokeStyle='#10152d';g.lineWidth=6;g.stroke(p);g.fillStyle=F;g.fill(p)
  })
 }
-function brand(x=104,y=88){g.drawImage(icon,x,y-29,58,58);text('早点睡觉',x+77,y,30,F,650)}
-function label(s,x,y,c=C,id=''){if(id){ico(id,x+17,y,32,c);x+=52}text(s,x,y,25,c,550,'left',mono,1700,2)}
-function head(s,topic,eyebrow,one,two,lines,c=B,sz=76){
- brand();text(topic,1810,88,23,M,450,'right',mono,810,2);
- const x=112;rise(s,()=>label(eyebrow,x,287,c));
- rise(s,()=>text(one,x,395,sz,F,700),.055);rise(s,()=>text(two,x,500,sz,c,700),.14);
- lines.forEach((v,i)=>rise(s,()=>text(v,x,630+i*59,34,'#bbc7da',400),.24+i*.08));
+function track(nodes,t){
+ if(t<=nodes[0][0])return nodes[0].slice(1)
+ for(let i=1;i<nodes.length;i++)if(t<nodes[i][0]){
+  let [a,x,y]=nodes[i-1],[b,u,v]=nodes[i],p=smooth((t-a)/(b-a));return [mix(x,u,p),mix(y,v,p)-sin(p*PI)*Math.min(54,absD(x-u)/6)]
+ }
+ return nodes.at(-1).slice(1)
 }
-function hero(s,mode){
- night(C,1);sea(900,C,1);let cover=mode==='cover',end=mode==='end';
- orbit(1430,510,331,(cover?1:.95+.055*pop(s/1.2)+.008*Math.sin(time)),false);
- let x=117;const show=(f,d)=>cover?f():rise(s,f,d,.65);
- show(()=>{g.drawImage(icon,x,193,85,85);label('WINDOWS   /   v1.1.1',x+111,237,B)},0);
- show(()=>text('早点睡觉',x-9,416,157,F,700,'left',ui,910,3),.05);
- show(()=>text(end?'今晚，就到这里。':cover?'再跑一轮就睡？':'给深夜写代码的你，一次体面的收尾。',x,584,end?68:cover?72:46,B,600),.17);
- if(end){
- show(()=>{ico('Github',x+24,737,49,F);text('github.com/FunkyTaff/zaodian-shuijiao',x+68,737,38,F,550,'left',mono)},.34);
- show(()=>{text('免费开源   /   Releases 下载   /   免安装 .exe  或  .zip',x,823,33,'#c0cfe5',500);text('无需管理员权限  ·  不修改注册表',x,883,27,M)},.45);
- }else show(()=>{line(x,707,x+57,707,C,4);text('Windows 防熬夜锁屏工具    ·    免费开源',x+80,707,34,'#c3d0e4',500)},.3)
+const absD=Math.abs
+function target(key,id,x,y,w){
+ const item=shots[key],p=item.points[id];return [x+w*p[0],y+w*item.h/item.w*p[1]]
 }
-function opening(s){
- night();sea(882,C,.82);
- let p=smooth((s-.48)/2.12),n=(23*60+48+Math.floor(209*p))%1440;
- orbit(1400,505,339,1,true);let angle=p*3.55*TAU-PI/2;
- cir(1400,505,313,null,grad(1400,180,1400,820,[B,R]),4,angle-1.25,angle);spark(1400+313*Math.cos(angle),505+313*Math.sin(angle),11,F);
- mid(mmss(n),1400,505,159,p>.89?'#ffacb9':F,450,mono);mid('LOCAL TIME',1400,640,22,M,500,mono,600,6);
- let a=smooth((s-2.13)/.46);
- withA(1-a,()=>tx(0,-a*55,1,()=>{label('AI  CODING    /    深夜',117,295,B,'Terminal');text('再跑一轮',108,442,119,F,700);let w=text('就睡。',108,597,119,B,700);if(Math.cos(s*9)>-.45)box(110+w-28,554,8,102,2,C);text('›  npm run build',119,764,35,M,450,'left',mono);for(let i=0;i<8;i++)box(482+i*23,750,15,31,3,i<=Math.floor(s*6)%9?C:'#283044')}));
- withA(a,()=>tx(0,46*(1-a),1,()=>{label('AI  CODING    /    又一个凌晨',117,301,R,'Clock');text('AI 还在跑。',109,450,101,F,700);text('你还撑得住吗？',109,597,101,'#ff9cb0',700);text('连熬几晚，身体先扛不住了。',118,758,40,M)}))
+function uiImage(id,x,y,w,rounding=16,shadow=true){
+ let {img,h,w:width}=shots[id],height=h*w/width,r=rounding*w/width
+ g.save()
+ if(shadow){
+  g.shadowBlur=42;g.shadowOffsetY=23;g.shadowColor='#05071988'
+  box(x,y,w,height,r,'#0b101a')
+  g.shadowColor='transparent'
+ }
+ g.beginPath();g.roundRect(x,y,w,height,r);g.clip();g.drawImage(img,x,y,w,height);g.restore()
+ return height
 }
-
-
-function schedule(s){
- night();sea(920,C,.6);
- head(s,'01   /   WIND DOWN','今晚作息    ·    工作日夜','先定几点睡，','倒推何时锁屏。',['默认提前 1 小时锁屏。','想 23:30 睡，就在 22:30 收工。'],B,74);
- rise(s,()=>{let x=825,y=240;card(x,y,970,574,33,'#93b6ff33');
- ico('Moon',x+60,y+65,37,C);text('今晚作息（工作日夜）',x+100,y+66,31,F,600);
- text('目标入睡 23:30    缓冲 60 分钟',x+917,y+66,25,M,400,'right');
- line(x+45,y+124,x+925,y+124,border,2);
- text('倒推关电脑时间',x+49,y+197,29,M);text('距离锁屏冷静期还有',x+528,y+197,29,M);
- let v=Math.round(1410-60*pop((s-.48)/1.35));
- text(mmss(v),x+44,y+285,90,B,600,'left',mono);
- text('00:30:'+pad(4-Math.floor(s)),x+524,y+285,69,F,500,'left',mono);
- line(x+477,y+179,x+477,y+343,border,2);
- chip(x+49,y+384,870,79,'现在就睡（进入 5 分钟冷静期）',K,C,null,32,'Moon');
- text('今晚一次性临时调整目标入睡时间（进入 30 分钟预警前有效）',x+50,y+518,24,M)
- },.08,.66,58)
+function goalPulse(x,y,w,h,t,c,rad=24){
+ withA(smooth(t/.16)*(1-smooth((t-.52)/.28)),()=>{
+  g.save();g.shadowBlur=28;g.shadowColor=c+'8a';box(x,y,w,h,rad,null,c,3);g.restore()
+ })
 }
-function editor(s){
- let x=804,y=190,w=995,h=705;
- card(x,y,w,h,25,'#8199bf48','#0e121b');g.save();g.beginPath();g.roundRect(x,y,w,h,25);g.clip();
- withA(.74,()=>{box(x,y,w,75,0,'#1b2130');ico('CodeXml',x+48,y+37,35,B);text('render.ts',x+92,y+38,26,F,500,'left',mono);ico('X',x+288,y+37,20,dim);line(x+15,y+74,x+319,y+74,C,3);
- for(let i=0;i<3;i++)ico(['Minus','Square','X'][i],x+w-159+i*61,y+37,21,M);
- let lines=['import { render } from "./scene"','','async function build() {','  const frames = await render({','    width: 1920, height: 1080,','    fps: 30,','    format: "mp4"','  })','','  return frames','}','','await build()'];
- lines.forEach((v,i)=>{let yy=y+123+i*42-16*s; if(yy<y+96)return;text(pad(i+1),x+42,yy,22,dim,400,'left',mono);
- let cx=x+115;for(let k of v.split(/(async|const|from|return|import|function|await|"[^"]+"|[0-9]+|render|build)/g))cx+=text(k,cx,yy,26,/^(async|const|from|return|import|function|await)$/.test(k)?'#d191e7':/^("|\d)/.test(k)?T:/^(render|build)$/.test(k)?B:'#bdc9e3',400,'left',mono)});
- box(x,y+h-108,w,108,0,'#121925');line(x,y+h-108,x+w,y+h-108,border);text('TERMINAL     OUTPUT',x+51,y+h-78,19,M,500,'left',mono);text('›  npm run build',x+51,y+h-34,23,T,500,'left',mono);if(Math.cos(s*9)>0)box(x+290,y+h-45,4,24,1,T)
- });box(x,y,w,h,0,'#0b0d123c');
- let edge=grad(x,y,x,y+h,[A+'38',A+'05',A+'04',A+'09',A+'32']);box(x,y,w,h,0,edge);box(x,y,w,h,0,grad(x,y,x+w,y,[A+'27',A+'05',A+'04',A+'02',A+'27']));g.restore()
-}
-function warnings(s){
- night(A,.74);sea(944,A,.42);brand();text('01   /   WIND DOWN',1810,88,23,M,450,'right',mono,810,2);editor(s);
- let marks=[0,2.5,6.5],idx=s<2.5?0:s<6.5?1:2, u=s-marks[idx];
- const tf=['30','10','05'],xs=[115,301,487];
- line(144,282,660,282,'#ffffff27',2);
- for(let j=0;j<3;j++){let x=xs[j],sel=j===idx;box(x,252,160,60,30,sel?'#352a1f':'#141822',sel?A:border);mid(tf[j]+' min',x+80,282,29,sel?'#ffc878':M,sel?600:400,mono)}
- const desc=[['别再开新坑。','屏幕边缘泛起暖光。','当晚时间表自动锁定。'],['灵感先存下。','在右下角写下明天的思路。','Ctrl + Enter  直接存盘。'],['最后五分钟。','顶栏按秒倒数。','保存进度，准备离开。']][idx];
- rise(u,()=>text(desc[0],107,461,83,'#ffca82',700),0,.38);rise(u,()=>{text(desc[1],114,611,38,F,500);text(desc[2],114,681,38,M)},.08,.43);
- if(idx===0)rise(u,()=>{let x=842,y=652;card(x,y,923,202,30,A+'66');box(x+31,y+49,95,95,26,A+'1f');ico('Moon',x+78,y+97,43,A);text('距离关电脑还有 30 分钟',x+160,y+66,33,'#fcd578',600);text('停止开新坑，开始规划手头这一轮的收尾节奏。',x+160,y+133,30,F);ico('X',x+868,y+55,27,dim)},0,.6,64);
- if(idx===1)rise(u,()=>{let x=878,y=370;card(x,y,878,488,32,A+'70');ico('Feather',x+53,y+57,34,A);text('收尾提醒 · 剩余 '+mmss(600-Math.floor(u)),x+86,y+56,32,'#ffda87',600);ico('X',x+825,y+53,26,dim);text('保存当前进度，把脑子里没跑完的灵感先封存给明天的自己：',x+38,y+128,26,'#d2daeb');
- box(x+37,y+177,805,170,19,K,A+'80');if(u<2.88)type(u-.35,'明早先试试新的转场。',x+63,y+234,35,F,1.62);else text('写下明早第一条 Prompt 或待续思路…',x+63,y+234,30,dim);
- text(u>=2.88?'已安全写入本地 Markdown 灵感箱':'同步写入 inspirations/',x+38,y+411,25,T);
- chip(x+617,y+375,223,73,'封存灵感',K,u>=2.88?'#867044':'#fabe55',null,29,'Send');
- },0,.6,71);
- if(idx===2)rise(u,()=>{let x=808,y=207;card(x,y,986,115,58,A+'80','#141722');ico('Clock',x+57,y+56,39,A);text('最后收尾保存 · 即将进入 5 分钟冷静期',x+102,y+56,34,F,500);box(x+755,y+22,206,71,36,A+'22');mid(mmss(300-Math.floor(u)),x+858,y+57,46,'#ffda86',650,mono)},0,.54,-86)
-}
-function vol(x,y,pct){box(x,y,319,64,25,'#ffffff08',border);ico(pct?'Volume2':'VolumeX',x+39,y+32,30,pct?C:R);box(x+74,y+28,143,8,4,'#303644');box(x+74,y+28,143*pct/100,8,4,C);cir(x+74+143*pct/100,y+32,10,C,K,3);mid(pct?pct+'%':'静音',x+264,y+32,23,F,500)}
-function lockTop(s,mute=false){
- box(0,0,W,H,0,'#07090e');glow(960,450,900,C,.072);box(72,52,66,66,20,'#ffffff08',border);ico('Moon',105,85,34,C);
- text('早点睡觉',160,68,27,F,600);chip(297,47,192,43,'平衡锁护已开启',M,'#ffffff08',border,21);
- text('当前时间  '+(mute?'22:48':'22:'+pad(s<4.5?30:31)),160,109,22,dim);
- vol(1530,55,mute?0:35);
- text('Ctrl+Alt+Del 始终保留系统兜底  ·  物理音量键照常生效',73,1024,21,dim);
- if(s>=4.5||mute)chip(74,899,265,72,'灵感投递箱',B,'#131a28','#7aa2f74d',28,'Feather')
-}
-function unload(s){
- lockTop(s);rise(s,()=>{mid('到点，多屏一起锁住。',960,219,70,F,670);mid('平衡模式拦截 Win 和 Alt + Tab  ·  冷静期默认 5 分钟，长引导自动延长',960,314,34,M)},0,.55);
- rise(s,()=>{let x=351,y=401;card(x,y,1218,484,34,'#bcd4ff30','#10141f');chip(x+44,y+38,352,53,'冷静期 · 阶段一：思维卸载',B,C+'14',C+'55',25);text('本阶段剩余 '+mmss(60-Math.floor(s))+'  ·  总剩余 '+mmss(396-Math.floor(s)),x+1171,y+65,23,M,400,'right');
- text('把脑子里还在打转的点子倒出来',x+43,y+157,40,F,600);
- box(x+46,y+220,1126,125,17,K,C+'78');if(s<3.22)type(s-.92,'先把片头的时钟，变成一弯月亮。',x+76,y+279,34,F,1.8);else text('写下下一条 Prompt、想调的参数或突发灵感…',x+76,y+279,31,dim);
- text(s<3.22?'投递后立刻落盘保存':'今晚已安全投递 1 条灵感',x+44,y+410,25,T);chip(x+585,y+376,348,68,'已清空，进入呼吸引导',F,'#ffffff09',border,26);chip(x+957,y+376,214,68,'投递灵感',K,s<3.22?C:'#405a90',null,26,'Send')
- },.1,.59,50);rise(s,()=>mid('自动保存到本地   inspirations/YYYY-MM-DD.md',960,945,26,B,450,mono),.42)
-}
-function breathe(s){
- lockTop(4.5+s);const u=smooth(s/4),r=159+62*u;
- mid('冷静期  ·  神经降频  ·  4-4-6 舒缓降频',960,181,29,M,500,ui,1300,3);
- glow(960,487,r*2.1,C,.23);
- for(let i=0;i<4;i++){let k=(s*.18+i*.25)%1;withA((1-k)*.36,()=>cir(960,487,r+100*k,null,C,1.5))}
- cir(960,487,r,'#101625e9',C+'90',2.3);let a=-PI*.5+TAU*(s/14);cir(960,487,r,null,'#b3d6ffdf',3,-PI*.5,a);spark(960+Math.cos(a)*r,487+Math.sin(a)*r,8,F);
- mid(s<4?'缓慢吸气':'轻柔屏息',960,466,49+u*4,F,500);mid((s<4?4:8)-Math.floor(s)+' 秒',960,550,33,B,500,mono);
- mid(mmss(336-Math.floor(s)),960,790,56,F,350,mono,500,5);
- rise(s,()=>mid('吸气 4 秒    ·    屏息 4 秒    ·    呼气 6 秒',960,878,34,'#d7e5ff',500),.12);
- rise(s,()=>mid('UCLA 普通话正念引导  +  萨蒂钢琴    /    长音频会完整播完',960,950,27,M),.28);
+function key(x,y,w,label,s,iconName=''){
+ let push=9*Math.exp(-((s/.107)**2)),h=74
+ box(x,y,w,h+11,16,'#14162d','#777a9a',2)
+ box(x,y+push,w,h,16,s>=-.1&&s<.18?'#ffd488':'#f1edf2','#fff6d6',2)
+ if(iconName)ico(iconName,x+32,y+push+38,27,'#1d2241')
+ mid(label,x+w/2+(iconName?17:0),y+push+37,34,'#151a35',700,mono)
 }
 function power(s){
- night(C,.6);sea(908,C,.65);
- head(s,'02   /   POWER','定时电源    ·    任务护航','AI 继续跑，','你先睡。',['倒计时内防止电脑提前睡眠。','时间一到，执行选定的操作。'],B,84);
- rise(s,()=>{let x=780,y=304;card(x,y,1023,456,32,'#8eacdd4d','#10141f');ico('Timer',x+54,y+62,34,C);text('后台还有未跑完的任务？定时电源动作',x+87,y+61,26,F,500);
- for(let i=0;i<3;i++)chip(x+650+i*111,y+34,101,55,['睡眠','休眠','关机'][i],i===0?B:M,i===0?C+'30':'#090d15',i===0?C+'70':border,25);
- text('立刻静音锁屏，预计 '+(s>1.4?'23:37':'23:07')+' 自动睡眠（低功耗待机，明天秒醒保留全部窗口）。',x+40,y+151,24,M);
- [15,30,60,90].forEach((n,i)=>{let hit=n===(s>1.4?60:30);chip(x+40+i*187,y+218,167,72,n+' 分钟',hit?B:F,hit?C+'25':'#080a10',hit?C:border,27)});
- chip(x+790,y+218,190,72,(s>1.4?'60':'30')+'    分钟',M,'#080a10',border,27);chip(x+40,y+337,941,76,'静音锁屏，到点睡眠',K,C,null,30,'Timer');
- },.06);
- rise(s,()=>{vol(1483,154,Math.round(35*(1-smooth((s-.74)/.53))));text('双向同步 Windows 音量  ·  冷静期结束自动静音',1444,186,26,M,500,'right')},.19)
+ frameBase('01   /   定时电源',mint)
+ const choose=s>=1.66,mins=s>=3.01,id=mins?'sixty':choose?'hibernate':'power'
+ let e=pop(s/.62),z=1-.065*(1-e)+.021*smooth(s/6),w=1434*z,x=(1920-w)/2,y=337+72*(1-e)-11*smooth(s/6)
+ rise(s,()=>big('AI 还要跑一小时，你要陪吗？',960,211,85,cream,'center',1650,-.03),0,.42)
+ withA(e,()=>{
+  uiImage(id,x,y,w)
+  let [a,b]=target(id,'hibernate',x,y,w),[c,d]=target(id,'sixty',x,y,w),[m,n]=target(id,'go',x,y,w)
+  const list=[[.15,1667,910],[1.25,a+23,b+11],[1.85,a+23,b+11],[2.8,c+38,d+14],[3.3,c+38,d+14],[4.64,m+76,n+18],[5.32,m+76,n+18],[5.76,m+99,n+52]]
+  const [px,py]=track(list,s)
+  withA(pop((s-.26)/.29)*(1-smooth((s-5.43)/.38)),()=>pointer(px,py,s-(s>4.6?5:s>2.35?3.01:1.66),mint))
+ })
+ // The times refer to the timer, never to completion of a build.
+ let a=pop((s-2.85)/.68)
+ rise(s,()=>{
+   text('22:37',448,946,48,F,600,'left',mono)
+   line(626,946,1274,946,'#6c7e98',3);line(626,946,626+648*a,946,mint,4)
+   cir(626,946,7,mint);cir(626+648*a,946,8,mint)
+   box(799,907,320,78,38,'#151833')
+   mid(mins?'60 分钟':'30 分钟',959,944,38,mint,720)
+   text(mins?'23:37':'23:07',1324,946,48,mins?mint:F,580,'left',mono)
+ },.25)
 }
-function questions(s){
- night(R,.9);sea(944,R,.48);head(s,'03   /   REALITY CHECK','申请退出    ·    清醒拷问','还想继续？','先回答自己。',['随机抽题，逐题亲手写。','禁粘贴，也不接受重复灌水。'],'#ff9bb0',79);
- const x=777,y=189,w=1030;
- rise(s,()=>{box(x,y,w,132,26,'#29181f',R+'5e');ico('Flame',x+47,y+42,30,R);text('现实状态提示',x+74,y+43,26,'#ff9fb2',650);
- text('连续熬夜',x+37,y+94,26,F);text('3 晚',x+156,y+94,29,'#ff97ad',650);
- text('今晚已贪睡',x+308,y+94,26,F);text('0 次（透支 0 分钟）',x+457,y+94,26,A,600);
- text('本周累计透支',x+706,y+94,26,F);text('75 分钟',x+882,y+94,26,A,600);
- text('示例记录',x+w-36,y+42,21,M,400,'right')},.04);
- rise(s,()=>{card(x,y+152,w,526,30,border,'#10141f');text('清醒拷问',x+40,y+215,39,F,600);chip(x+778,y+189,210,57,'算了，回去睡觉',M,'#ffffff05',border,23);
- text('必须逐题亲手输入回答（每题至少 20 个有效字，已禁用复制粘贴与重复灌水）。',x+41,y+290,23,M);
- box(x+39,y+341,w-78,293,21,'#090c12',border);
- const a='因为我总是舍不得停手今晚只想保住刚跑完的测试结果',p=sat((s-1.14)/2.35),cnt=Math.floor(a.length*p);
- text('1.',x+68,y+406,32,C,500,'left',mono);text('今天白天清醒时的自己，为什么特意把这道锁装在电脑上？',x+115,y+406,28,F,500);text('你现在正在替谁辩护？',x+115,y+455,28,F,500);
- text(cnt+'/20 字',x+958,y+458,24,cnt>=20?T:dim,450,'right',mono);
- box(x+71,y+504,895,98,17,'#0f131c',C+'68');type(s-1.14,a,x+99,y+553,28,'#cbd8f4',2.35)
- },.16)
+function monitor(s){
+ box(0,0,W,H,0,'#07090e')
+ withA(.22,()=>room.paint(time,'stars'))
+ glow(346,468,417,C,.16);topLine('01   /   定时电源',mint)
+ rise(s,()=>big('你先睡。',120,269,119,cream,'left',705,-.035))
+ rise(s,()=>{text('现在静音锁屏，',127,411,49,F,700);text('60 分钟后自动休眠。',127,494,49,mint,730)},.12)
+ rise(s,()=>text('倒计时内，防止电脑提前睡眠。',128,590,33,haze,450),.25)
+ // The awake monitor at right is the desktop renderer’s real scheduled-sleep state.
+ withA(pop(s/.4),()=>uiImage('monitor'+Math.min(3,Math.floor(s)),767,244,1096,0,false))
+ withA(pop((s-.1)/.58),()=>{box(68,939,770,9,0,'#303253');room.paint(time,'cat',106,220,1)})
 }
-const promise='只保存这轮测试结果，然后关电脑';
-function snooze(s){
- night(A,.95);sea(920,A,.55);head(s,'03   /   ONE LAST THING','阶梯贪睡    ·    限时解锁','再给十分钟，','只做一件事。',['第 2 阶，答完再冷静 30 秒。','第 3 阶，等待加到 60 秒。'],'#ffce87',77);
- rise(s,()=>{let x=790,y=194;card(x,y,1018,695,38,border,'#10141f');
- chip(x+50,y+47,532,55,'第 1 阶贪睡续命（不提供整晚放行）','#ffda94',A+'15',A+'60',25,'Sparkles');
- text('设定下一次锁屏倒计时与唯一收尾目标',x+49,y+168,41,F,600);
- text('选择本次续命时长',x+50,y+254,26,M);
- [10,15,20].forEach((n,i)=>{chip(x+50+i*311,y+295,290,90,n+' 分钟',!i?'#ffdc97':F,!i?A+'26':'#090c12',!i?A:border,34)});
- text('写下本次唯一收尾承诺（到期再次锁屏时将首屏追问）',x+50,y+445,26,M);
- box(x+50,y+482,912,80,18,'#090c12',A+'99');type(s-.82,promise,x+72,y+522,32,F,2.03);
- chip(x+50,y+600,289,63,'放弃续命，现在就睡',M,'#ffffff08',border,25);chip(x+636,y+600,327,63,'确认并解锁 10 分钟',K,'#ffca65',null,26);
- if(s>2.93)withA(1-smooth((s-3.42)/.8),()=>{let k=pop((s-2.93)/.52);tx(1700-77*k,975-139*k,1,()=>{g.fillStyle=F;g.strokeStyle=K;g.lineWidth=3;let p=new Path2D('M0 0L6 42L16 31L26 49L35 44L25 26L40 25Z');g.fill(p);g.stroke(p);if(s>=3.46)cir(0,0,66*pop((s-3.46)/.56),null,F,3)})});
- },.06)
+function strokeMark(x,y,w,t,c){
+ let k=pop(t/.45)
+ if(k<=0)return
+ g.save();g.beginPath();g.rect(x-8,y-15,w*k+10,42);g.clip()
+ g.beginPath();g.moveTo(x,y+6);g.quadraticCurveTo(x+w*.38,y-4,x+w,y+4);g.strokeStyle=c;g.lineWidth=6;g.lineCap='round';g.stroke()
+ g.restore()
 }
-function replay(s){
- lockTop(6,true);
- rise(s,()=>{chip(619,185,682,66,'今晚第 1 次贪睡到期 · 累计透支 10 分钟','#ffd290',A+'14',A+'67',28,'TriangleAlert');
- mid('时间到了。十几分钟前你亲手写下只做这一件事：',960,330,37,M,450);
- box(380,405,1160,152,33,'#141722',A+'6f',2);mid('“'+promise+'”',960,481,51,'#ffe2aa',550)},0,.48);
- rise(s,()=>{mid('做完了吗？',960,668,83,F,700);mid('别顺手再开新坑了。',960,765,36,M)},.36,.55,44);
- rise(s,()=>chip(608,849,704,86,'做完了，立刻静音睡眠去睡',K,T,null,33,'Power'),.6)
+function warn(s,idx){
+ const j=idx
+ frameBase('02   /   三段收尾提醒',honey,false,.29)
+ withA(.32,()=>{box(0,0,W,H,0,grad(0,0,W,0,['#e2744169','#e2744100','#e2744100','#e2744100','#e2744169']))})
+ if(j<2){
+  let x=113
+  rise(s,()=>text('距离锁屏还有',x,250,45,haze,580),0,.36)
+  rise(s,()=>{text(j===0?'30':'10',x-12,409,214,honey,810,'left',mono);text('分钟',x+280,451,58,cream,720)},0,.52,54)
+  if(!j){
+   rise(s,()=>{big('先别开新坑。',105,620,79,cream,'left',602);text('当晚时间表自动锁定。',x,740,36,haze,500)},.14)
+   let dx=1-pop(s/.6)
+   withA(1-dx,()=>{room.paint(time,'robot',319,75+Math.round(Math.sin(time*2)*1.7));uiImage('w30',739,450+65*dx,1060,16)})
+  }else{
+   rise(s,()=>{big('攒点「技术顺差」',105,600,64,cream,'left',614);text('把下一轮留给明天的 AI。',111,698,36,haze,500)},.12)
+   rise(s,()=>{key(112,797,144,'Ctrl',s-3.05);mid('+',293,835,35,F,500,mono);key(342,797,184,'Enter',s-3.05,'CornerDownLeft')},.45)
+   const v=pop(s/.48),x=720,y=215+48*(1-v),w=1075,k=w/374
+   let part=s<.68?'w10':s<3.05?'typed'+Math.min(2,Math.floor(s)):s<4?'saved':'saved4'
+   withA(v,()=>{
+     uiImage(part,x,y,w,16)
+     if(part.startsWith('typed')){
+      let str='明天让 AI 给登录页补一组测试。',n=Math.floor(str.length*sat((s-.68)/1.75))
+      g.save();g.font='12px "Segoe UI","Microsoft YaHei",sans-serif'
+      const width=g.measureText(str.slice(0,n)).width
+      g.restore()
+      let offset=30+width
+      if(n<str.length)box(x+offset*k,y+72*k,(334-offset)*k,28*k,0,'#0b0d12')
+      if(n<str.length||Math.cos(s*8)>0)box(x+offset*k,y+75*k,3,14*k,1,cream)
+     }
+     if(s>3.05){strokeMark(x+51,y+618,467,s-3.06,mint)}
+   })
+  }
+ }else{
+  const w=1204,x=(W-w)/2
+  rise(s,()=>uiImage(s<1?'w5':'w51',x,181,w,23),0,.38,-67)
+  big('最后五分钟。',960,529,110,cream,'center',1300,-.025)
+  mid('把进度存好，手离开键盘。',960,681,48,honey,630)
+  // Descent of five pixels into the breathing beat.
+  for(let i=0;i<5;i++){let q=smooth((s-.13*i)/.5);box(817+i*65,818-27*sin(q*PI),26,26,3,q>.55?honey:'#51526a')}
+ }
 }
-function day(s){
- night(T,.85);sea(940,T,.55);head(s,'04   /   TAKE A BREAK','白天中场休整    ·    默认每 30 分钟','白天，也记得','离开屏幕。',['两次 30 秒短休，一次 5 分钟长休。','睡前 90 分钟，自动停催喝水。'],T,76);
- let p=pop((s-.89)/.65),q=smooth((s-2.93)/.42),x=841,y=208;
- withA(1-q,()=>{let w=mix(625,953,p),h=mix(96,491,p),l=x+953-w,b=y+577-h;
- card(l,b,w,h,48-p*19,C+'57','#121620');ico('Eye',l+62,b+50,39,C);
- text(p<.42?'短休护眼（30 秒）':'短休息 · 不打断心流 30 秒',l+103,b+50,31,B,600);
- withA(1-pop(p/.36),()=>text('停手自动展开',x+906,b+49,24,M,450,'right'));
- withA(smooth((p-.90)/.10),()=>{g.beginPath();g.roundRect(l,b,w,h,28);g.clip();ico('X',x+899,b+51,28,M);text('周期第 1/3 轮',l+104,b+105,25,M);
- ico('Eye',l+62,b+191,34,B);text('抬头远眺窗外或闭眼 20 秒，眨眼放松睫状肌',l+103,b+192,31,F);
- ico('Droplets',l+62,b+277,34,T);text('顺手喝几口水（今日 3/8 杯）',l+103,b+278,31,F);chip(l+701,b+245,195,62,'+1 杯',T,T+'19',T+'52',29);
- chip(l+48,b+367,637,78,'现在休整（30 秒）',K,C,null,32);chip(l+707,b+367,191,78,'暂不休',M,'#ffffff08',border,28)
- })});
- withA(q,()=>tx(0,42*(1-q),1,()=>{card(x,y,953,660,32,'#98bbfc38','#0c1019');glow(x+476,y+294,390,C,.1);
- chip(x+288,y+51,377,58,'短休息 · 第 1/3 轮',B,C+'12',C+'65',28,'Eye');
- mid('把视线从屏幕移开，远眺窗外 20 秒',x+477,y+185,38,F,600);mid(mmss(30-Math.floor(s-3)),x+477,y+311,102,B,450,mono);
- ['远眺护眼','沉肩抬头','顺手喝水'].forEach((v,i)=>{let a=x+177+i*300;ico(['Eye','PersonStanding','Droplets'][i],a,y+427,45,i===2?T:B);mid(v,a,y+481,28,F,550)});
- chip(x+64,y+549,391,66,s<4.22?'顺手喝了一杯（+1）':'已记录喝水（4 杯）',T,T+'19',T+'48',26);chip(x+482,y+549,410,66,'提前结束，回到工作（Esc）',M,'#ffffff07',border,25)
- }));
- rise(s,()=>text(s<3.15?'停手后，提醒自动展开。':'多屏休整，随时按 Esc 返回。',115,818,33,T,550),.25)
+function breathe(s){
+ box(0,0,W,H,0,'#07090e')
+ withA(.27,()=>room.paint(time,'stars'))
+ let f=smooth(s/4),r=150+64*f,cy=526
+ topLine('03   /   全屏冷静期',ice)
+ glow(960,cy,r*2.75,C,.234);glow(960,cy,280,'#56d5cc',.095)
+ for(let i=0;i<6;i++){
+  let k=(s*.24+i/6)%1,rr=r+144*k
+  withA((1-k)*.37,()=>cir(960,cy,rr,null,C,1.5))
+ }
+ for(let i=0;i<56;i++){
+  const angle=i/56*TAU+time*.08
+  const dr=276+29*sin(angle*3+time*.5)+22*f
+  let x=960+dr*cos(angle),y=cy+dr*sin(angle)
+  withA(.41+.23*cos(time+i),()=>box(x,y,i%7?3:6,i%7?3:6,0,i%7?ice:cream))
+ }
+ cir(960,cy,r,'#101625',C+'a3',2)
+ let a=TAU*s/14-PI/2
+ cir(960,cy,r,null,ice,4,-PI/2,a)
+ cir(960+r*cos(a),cy+r*sin(a),8,cream)
+ mid('冷静期 · 神经降频 · 4-4-6 舒缓降频',960,143,34,haze,500,ui,1500,4)
+ mid(s<4?'缓慢吸气':'轻柔屏息',960,501,51+f*5,F,590)
+ mid((s<4?4:8)-Math.floor(s)+' 秒',960,585,33,ice,500,mono)
+ mid(mmss(336-Math.floor(s)),960,880,53,cream,480,mono,450,5)
+ mid('吸气 4 秒    ·    屏息 4 秒    ·    呼气 6 秒',960,971,33,haze,540)
+ rise(s,()=>{text('多屏锁定',150,467,48,F,690);text('灵感随时能记。',151,556,35,haze,490);ico('Feather',180,660,48,ice);text('灵感投递箱',225,661,31,ice,520)},.3)
+ rise(s,()=>{text('普通话引导',1434,467,48,F,690);text('冷静期结束，自动静音。',1434,556,34,haze,480);ico('Volume2',1460,664,39,ice)
+  for(let i=0;i<32;i++){let a=4+14*(1+cos(i*1.7+s*6))*(.52+.43*sin(i*.53+time*3.2));box(1503+i*9,664-a,5,a*2+2,3,ice)}
+ },.55)
+}
+function quiz(s){
+ frameBase('03   /   清醒拷问',salmon,false,.55)
+ rise(s,()=>big('还想「再跑一轮」？',960,205,89,cream,'center',1560,-.025))
+ const z=1+.037*smooth(s/4.667),w=1520*z,x=960-w/2,y=342-10*smooth(s/4)
+ rise(s,()=>{
+  uiImage('quiz',x,y,w,23)
+  let [a,b]=target('quiz','back',x,y,w)
+  strokeMark(x+w*.43,y+w*.192,w*.208,s-1.14,salmon)
+  const [px,py]=track([[2,1303,789],[3.48,a+53,b+19],[4.54,a+53,b+19]],s)
+  withA(pop((s-2.1)/.38),()=>pointer(px,py,s-4.03,salmon))
+ },.05,.44,48)
+ rise(s,()=>mid('随机抽题，得亲手答。粘贴和重复灌水都不行。',960,977,36,'#e7dcf0',540),.42)
+}
+function five(s){
+ frameBase('04   /   隐藏彩蛋',honey)
+ rise(s,()=>big('左上角的月亮，连点 5 下。',960,216,86,cream,'center',1700,-.024),0,.4)
+ let dx=smooth((s-.54)/.61),a=1.53+dx*1.7,x=178,y=356+108*dx,h=456-333*dx,mask=smooth((s-.29)/.24)
+ let taps=[1.32,1.73,2.13,2.53,2.93],n=taps.filter(t=>t<=s).length
+ // A viewport zoom centred on the title bar, with a feathered edge beyond the selected crop.
+ g.save()
+ box(x-3,y-3,1573,h+6,28,'#101423','#6c75a3',2)
+ g.beginPath();g.roundRect(x,y,1567,h,25);g.clip()
+ uiImage('home',x,y,1024*a,0,false)
+ withA(mask,()=>box(x,y+38*a,1567,468,0,'#101423'))
+ if(n>=2&&n<5)uiImage('signal'+n,x,y,495*a,0,false)
+ withA(1-mask,()=>box(x,y+h-130,1567,130,0,grad(0,y+h-130,0,y+h,['#10142300','#101423'])))
+ withA(dx,()=>{box(x,y,1567,h,0,grad(1344,0,1745,0,['#10142300','#101423']));box(x,y+156,1567,h-156,0,grad(0,y+156,0,y+315,['#10142300','#101423']))})
+ g.restore()
+ const [m,b]=target('home','moon',x,y,1024*a)
+ const [px,py]=track([[.16,1066,684],[1.18,m+2,b+9],[3.21,m+2,b+9]],s)
+ if(n>0)cir(m,b,53+4*cos(time*15),null,honey+'99',3)
+ withA(pop(s/.48),()=>pointer(px,py,n?s-taps[n-1]:-1,honey))
+ for(let i=0;i<5;i++){
+  let v=pop((s-taps[i])/.22)
+  let u=960+(i-2)*(104+29*dx),keyY=905-164*dx
+  box(u-32,keyY-v*5,64,57,13,i<n?honey:'#191c36',i<n?'#ffffeb':'#565a7a',2)
+  mid(String(i+1),u,keyY+28-v*5,30,i<n?'#262242':haze,650,mono)
+ }
+ if(n===5)withA(.2*(1-smooth((s-2.93)/.4)),()=>glow(m,b,478,honey,1))
+}
+function confetti(s){
+ for(let i=0;i<65;i++){
+  let j=i%2,q=s-.003*i,y=610-(540+(i*61)%310)*q+277*q*q
+  if(y>1120||q<0)continue
+  let x=(j?1690:267)+(i%5-2)*82*q+130*(j?-1:1)*q+sin(q*4+i)*14
+  if((x>771&&x<1828)||(x<796&&y>200&&y<733)||(x<530&&y<127))continue
+  tx(x,y,1,()=>box(-7,-3,15,7,1,[honey,ice,mint,salmon][i%4]),q*5+i)
+ }
+}
+function egg(s,good){
+ let c=good?mint:salmon
+ frameBase('04   /   隐藏彩蛋',c,true,.48)
+ let p=pop(s/.52),w=884+23*smooth(s/3.8),x=1354-w/2,y=548-w*440/896+(1-p)*72
+ let key=good?(s<1.95?'early':'quote'):'late'
+ withA(p,()=>{
+  uiImage(key,x,y,w,24)
+  goalPulse(x+48,y+251,w-96,94,s-.54,c,28)
+  if(good){
+   const [a,b]=target(key,'again',x,y,w),[u,v]=target(key,'sleep',x,y,w)
+   const [px,py]=track([[.55,1829,924],[1.67,a+10,b+6],[2.37,a+10,b+6],[3.78,u+70,v+18],[4.6,u+70,v+18]],s)
+   withA(pop((s-.69)/.38),()=>pointer(px,py,s-(s<3?1.95:4.14),mint))
+  }
+ })
+ let label=good?'连续早睡 7 晚':'连续熬夜 2 晚'
+ rise(s,()=>{ico(good?'Sparkles':'Flame',136,280,48,c);text(label,176,278,43,c,740)},.07)
+ if(!good){
+  rise(s,()=>big('高危熬夜样本',99,424,100,cream,'left',784,-.035),.11)
+  rise(s,()=>text('连 AI 都在劝你快睡。',109,572,46,salmon,640),.25)
+  withA(pop((s-.25)/.42),()=>{glow(404,781,234,salmon,.13);room.paint(time,'robot',102,197+roundP(2*sin(time*2)),0)})
+ }else{
+  rise(s,()=>big('大睡理论',98,433,105,cream,'left',774,-.026),.1)
+  rise(s,()=>big('首席院士',97,583,126,honey,'left',777,-.035),.18)
+  strokeMark(105,683,482,s-.48,honey)
+  withA(pop((s-.09)/.46),()=>{box(86,963,735,7,0,'#474469');room.paint(time,'cat',101,225,1)})
+  confetti(s)
+ }
 }
 function ledger(s){
- night(T,.75);sea(946,T,.56);head(s,'05   /   SLEEP LOG','睡眠账本    ·    月度打卡日历','没开软件，','也会记缺卡。',['缺卡可以诚实补录。','自动结算的记录不能改。'],T,77);
- let x=786,y=163,w=1021;
- rise(s,()=>{card(x,y,w,764,33,border,panel);ico('CalendarDays',x+57,y+61,36,T);text('月度打卡日历 · 2026 年 11 月',x+98,y+61,34,F,600);text('示例记录',x+823,y+61,22,M,450,'right');ico('ChevronLeft',x+889,y+61,29,M);ico('ChevronRight',x+951,y+61,29,M);
- let days='001000320001002011002300001022',colors=[T,A,R,'#94a3b8'];
- for(let i=0;i<7;i++)mid('日一二三四五六'[i],x+110+134*i,y+137,24,M);
- for(let i=0;i<30;i++){let a=x+48+134*(i%7),b=y+174+96*Math.floor(i/7),k=+days[i],c=colors[k],p=pop((s-.22-.049*i)/.46);
- box(a,b,122,83,15,'#0d1018',border);withA(p,()=>{g.save();if(k===3)g.setLineDash([6,6]);box(a,b,122,83,15,c+(k===3?'11':'32'),c+(k===3?'a8':'66'),2);g.restore();
- mid(i+1,a+61,b+26,26,F,500,mono);mid(['早睡','延1','延2','缺卡'][k],a+61,b+60,19,c,500)});
- if(i===21&&s>2.05)withA(pop((s-2.05)/.45),()=>box(a-3,b-3,128,89,17,null,B,3))}
- ['完美早睡','及时收手','熬夜透支','未打卡（缺卡）'].forEach((v,i)=>{let a=x+49+i*221;g.save();if(i===3)g.setLineDash([5,4]);box(a,y+684,24,24,6,colors[i]+'3d',colors[i],1.6);g.restore();text(v,a+40,y+697,24,F)});
- },.06);
- rise(s,()=>{ico('Check',133,821,34,T);text('当晚没开电脑，确实早睡了',167,821,31,T,500)},2.18)
+ frameBase('04   /   睡眠账本',mint,true,.36)
+ let j=Math.min(7,Math.floor((s+.03)/.232))
+ rise(s,()=>{
+  big('从今晚起，早点睡。',945,210,78,cream,'center',1430,-.03)
+  const w=1240,x=136,y=326
+  uiImage('ledger'+j,x,y,w)
+  text('早睡连击',1480,474,45,F,680)
+  const bounce=Math.sin(Math.PI*sat(((s+.03)-j*.232)/.232))
+  text(String(j),1481,641-13*bounce,207,mint,730,'left',mono)
+  text('晚',1640,699,54,cream,660)
+  for(let i=0;i<7;i++)box(1482+i*39,839,25,19,3,i<j?mint:'#424968')
+ },0,.42)
 }
-const scenes=[[0,opening],[5,s=>hero(s,'intro')],[8.5,schedule],[12,warnings],[21,screens],[25.5,breathe],[31.5,power],[35.5,questions],[40,snooze],[44.5,replay],[47.5,day],[53,ledger],[58,s=>hero(s,'end')]];
-const outgoing=document.createElement('canvas');outgoing.width=W;outgoing.height=H;
-const buffer=outgoing.getContext('2d');let previous=-1;
-// A short push-in on the paired monitors establishes the fullscreen transition.
-const monitor=document.createElement('canvas');monitor.width=W;monitor.height=H;
-const mctx=monitor.getContext('2d');
-function screens(s){
- unload(s);if(s>=1.38)return;
- mctx.drawImage(canvas,0,0);
- const p=smooth((s-.64)/.74),z=mix(.58,1,p),x=mix(83,0,p),y=(H-H*z)/2;
- night(C,.75);sea(930,C,.72);
- const sw=W*z,sh=H*z;
- for(const [l,w] of [[x,sw],[x+sw+52,sw*.55]]){
- box(l-10,y-10,w+20,sh+20,16,'#1a2232','#586987',2);
- box(l+w/2-28,y+sh+11,56,54,0,'#283040');box(l+w/2-114,y+sh+62,228,9,5,'#475572')
- }
- g.drawImage(monitor,x,y,sw,sh);
- let cx=x+sw*1.275+52;
- box(x+sw+52,y,sw*.55,sh,0,'#07090e');glow(cx,540,200,C,.13);
- mid('22:30',cx,515,65,F,350,mono);mid('早点睡觉 · 静息锁屏',cx,588,24,M,450,ui,500,3)
-}
+const roundP=Math.round,sin=Math.sin,cos=Math.cos
+const cuts=[
+ [0,s=>office(s,'start')],
+ [100,power],[280,monitor],[380,s=>warn(s,0)],[460,s=>warn(s,1)],[600,s=>warn(s,2)],
+ [660,breathe],[800,quiz],[940,five],[1040,s=>egg(s,false)],[1120,ledger],[1180,s=>egg(s,true)],[1320,s=>office(s,'end')]
+]
+const bridge=document.createElement('canvas');bridge.width=W;bridge.height=H
+const bctx=bridge.getContext('2d')
+let old=-1
 function draw(t){
- time=t<0?6.8:t;if(t<0){hero(1,'cover');return}
- let n=scenes.findLastIndex(v=>v[0]<=t),s=t-scenes[n][0];let d=n===5?.48:.30;
- if(n>0&&s<d&&previous!==n){
-  time=scenes[n][0]-1/30;scenes[n-1][1](time-scenes[n-1][0]);buffer.drawImage(canvas,0,0);previous=n;time=t
+ time=t<0?1.6:t
+ if(t<0){office(2,'cover');return}
+ let f=roundP(t*30),i=cuts.findLastIndex(([start])=>f>=start),local=f-cuts[i][0]
+ let frames=[0,11,10,9,8,8,14,11,10,8,8,8,14][i]
+ if(i&&local<frames&&old!==i){
+  time=(cuts[i][0]-1)/30;cuts[i-1][1]((cuts[i][0]-1-cuts[i-1][0])/30)
+  bctx.drawImage(canvas,0,0);old=i;time=t
  }
- const zoom=[2,3,6,7,8,10,11].includes(n)?1+.018*smooth(s/(scenes[n+1][0]-scenes[n][0])):1;
- tx(960,540,zoom,()=>tx(-960,-540,1,()=>scenes[n][1](s)));
- if(n>0&&s<d){let k=smooth(s/d);withA(1-k,()=>tx(960,540,1+.032*k,()=>g.drawImage(outgoing,-960,-540)))}
+ cuts[i][1](local/30)
+ if(i&&local<frames){
+   const v=smooth(local/frames)
+   if([1,3,7,8,10,12].includes(i)){
+    // Each track of the wipe moves on its own pixel boundary.
+    g.save()
+    g.beginPath()
+    for(let y=0;y<1080;y+=36){
+     const b=(30-y/36)*5+13*cos(y/22)
+     let edge=roundP(((W+270)*v-b-38)/12)*12
+     g.rect(edge,y,W+205,36)
+    }
+    g.clip();g.drawImage(bridge,0,0);g.restore()
+   }else withA(1-v,()=>tx(960,540,1+v*.043,()=>g.drawImage(bridge,-960,-540)))
+ }
 }
-

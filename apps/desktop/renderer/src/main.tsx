@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import './night-shift.css';
 import { App } from './App.js';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

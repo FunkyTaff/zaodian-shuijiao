@@ -46,7 +46,7 @@ export const Warn30mView: React.FC<{ state: DesktopAppState }> = ({ state }) => 
             </button>
           </div>
           <p className="mt-0.5 text-xs text-slate-300">
-            停止开新坑，开始规划手头这一轮的收尾节奏。
+            停止开新坑——AI 负责卷，人负责睡，开始规划这一轮的收尾节奏。
           </p>
         </div>
       </div>
@@ -102,7 +102,7 @@ export const Warn10mView: React.FC<{ state: DesktopAppState }> = ({ state }) => 
               void handleSave();
             }
           }}
-          placeholder="写下明早第一条 Prompt 或待续思路…（Ctrl+Enter 存入灵感箱）"
+          placeholder="写下明早第一条 Prompt 或攒给明天 AI 的任务…（Ctrl+Enter 存入灵感箱）"
           className="mt-2.5 flex-1 resize-none rounded-xl border border-white/10 bg-[#0b0d12] px-3 py-2 text-xs text-slate-100 placeholder-slate-500 outline-none focus:border-amber-400/50"
         />
 

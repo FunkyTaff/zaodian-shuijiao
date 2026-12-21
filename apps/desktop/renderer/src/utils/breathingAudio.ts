@@ -380,6 +380,28 @@ export class BreathingAudioEngine {
     osc2.stop(now + duration + 0.05);
   }
 
+  // Five quiet notes from the film. Only explicit logo clicks call this method.
+  playMoonNote(step: number): void {
+    const midi = [62, 66, 69, 73, 76][step - 1];
+    if (!midi || document.hidden) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const frequency = 440 * 2 ** ((midi - 69) / 12);
+    for (const harmonic of [1, 2]) {
+      const start = now + (harmonic === 1 ? 0 : 0.024);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = frequency * harmonic;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(harmonic === 1 ? 0.035 : 0.008, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.52);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.54);
+    }
+  }
+
   /**
    * 白天中场休整卡片弹出时的柔和单音轻提醒（不刺耳、避免错过视觉浮窗）
    */

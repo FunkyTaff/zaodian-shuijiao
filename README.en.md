@@ -13,18 +13,18 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.1.1-73DACA?style=flat-square" alt="v1.1.1" />
+  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <a href="https://github.com/FunkyTaff/zaodian-shuijiao/raw/main/promo-video/output/zaodian-shuijiao-x-promo.mp4">
-  <img src="./promo-video/output/readme-cover.jpg" alt="Zaodian Shuijiao v1.1.1 Demo Video Cover" width="100%" />
+  <img src="./promo-video/output/readme-cover.jpg" alt="Zaodian Shuijiao v1.2.0 × Great Sleep Theory Demo Video Cover" width="100%" />
 </a>
 
 <p>
   <sub>
-    Click cover to watch the 64-second product demo (1080p MP4) ·
+    Click cover to watch the 49-second "Great Sleep Theory" product demo (1080p MP4) ·
     <a href="./promo-video/output/zaodian-shuijiao-x-promo.mp4">View video file in repo</a> ·
     <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest">Download Portable Windows Build</a>
   </sub>
@@ -44,6 +44,9 @@ Instead of building a brittle "inescapable digital jail", **Zaodian Shuijiao** b
 
 ## Key Features
 
+- **Pixel Night-Shift Companions & "Great Sleep Theory" Easter Egg (New in V1.2)**:
+  - **Interactive Pixel Night Shift**: Includes a skippable/replayable 2.35s pixel midnight opening cover, a breathing orange tabby cat on your keyboard (pet it to wake it up with pixel hearts), and an overnight AI Agent robot (click to wave back). Automatically reflects scheduled sleep/hibernate guard status, smoothly dims to zero active animations after 12s in sleep monitoring, and pauses whenever hidden or off-screen. Settings offer **Animated / Static / Off** plus independent cover & chime toggles.
+  - **5-Click Moon Certificate & Accidental-Lock Guard**: Click the top-left moon logo 5 times to play a 5-note chime and unlock the illustrated *Great Sleep Theory Certificate* (dynamically ranked from your real sleep ledger with rotating quotes). Adds 3 new Great Sleep interrogation prompts plus two-step confirmation guards so you never accidentally hard-lock yourself out during the daytime.
 - **Reverse Bedtime Scheduling (1-Hour Buffer by Default)**: Configure separate weekday & weekend target bedtimes plus wind-down buffers to calculate your shutdown deadline automatically. Once the 30-minute warning window starts, tonight's schedule locks so you cannot move the goalposts at the last minute.
 - **3-Stage Non-Intrusive Wind-Down Warnings**:
   - **30 min left**: Subtle warm edge vignette + corner nudge (stop starting new rabbit holes).
@@ -127,7 +130,7 @@ npm run package:win
 ```
 
 ### Automated GitHub Releases
-Push a `v*` tag (e.g., `git tag v1.1.1 && git push origin v1.1.1`) to trigger GitHub Actions on `windows-latest`, which builds, tests, packages the portable `.exe` and `.zip`, and publishes them to GitHub Releases. You can also trigger `Release Windows` manually from the Actions tab.
+Push a `v*` tag (e.g., `git tag v1.2.0 && git push origin v1.2.0`) to trigger GitHub Actions on `windows-latest`, which builds, tests, packages the portable `.exe` and `.zip`, and publishes them to GitHub Releases. You can also trigger `Release Windows` manually from the Actions tab.
 
 ---
 

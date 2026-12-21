@@ -17,9 +17,17 @@ import type {
   SystemVolumeState,
 } from '@zaodian/core';
 
+// Renderer-only preferences travel through the existing settings patch and data.json.
+// Older profiles and fresh core defaults omit them, so the renderer supplies defaults.
+export interface DesktopSettings extends AppSettings {
+  nightScene?: 'animated' | 'still' | 'off';
+  showNightIntro?: boolean;
+  moonChime?: boolean;
+}
+
 export interface DesktopAppState {
   now: number;
-  settings: AppSettings;
+  settings: DesktopSettings;
   schedule: NightScheduleWindow;
   canModifyTonight: boolean;
   session: NightSession;
@@ -59,7 +67,7 @@ export interface ZaodianDesktopApi {
   onStateChange(listener: (state: DesktopAppState) => void): () => void;
 
   // Settings & Schedule
-  updateSettings(patch: Partial<AppSettings>): Promise<DesktopAppState>;
+  updateSettings(patch: Partial<DesktopSettings>): Promise<DesktopAppState>;
   setTonightOverride(hour: number, minute: number): Promise<ActionResult>;
   clearTonightOverride(): Promise<ActionResult>;
 

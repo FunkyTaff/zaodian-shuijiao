@@ -1,22 +1,21 @@
-# X 发布文案
+# 早点睡觉 × 大睡理论
 
 ## 中文
 
-“再跑一轮就睡。”  
-一看时间，凌晨 3:17。
+AI 还要跑一小时，凭什么我也得加班？
 
-「早点睡觉」给深夜写代码的人加了一道锁屏。
+把「大睡理论」装进了 Windows。用「早点睡觉」选好「60 分钟后休眠」，电脑立刻静音锁屏，Agent 在后台接着跑，到点自动休眠。
 
-Ctrl + Enter 把灵感存到本地。还想再用 10 分钟？先答题，再写下只做哪件事。到点，它会拿着你的原话问你：“做完了吗？”
+左上角的月亮，连点 5 下。你是「高危熬夜样本」还是「大睡理论首席院士」？
 
-Windows v1.1.1 · 免费开源 · 免安装  
-https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest
+https://github.com/FunkyTaff/zaodian-shuijiao
 
 ## English
 
-“One more build.” Suddenly it’s 3:17 AM.
+My AI agent needs another hour. Why should I work overtime too?
 
-早点睡觉 (Zaodian Shuijiao) is a bedtime lock screen for Windows. Save ideas to Markdown. Need 10 more minutes? Answer a few questions, pick one task, and expect a follow-up.
+In 早点睡觉 for Windows, schedule hibernation in 60 minutes. Your PC locks and mutes now. The job keeps running until then.
 
-Free & open source.  
-https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest
+Click the moon 5 times for your Great Sleep Theory rank.
+
+https://github.com/FunkyTaff/zaodian-shuijiao

@@ -25,6 +25,7 @@ import {
 } from '@zaodian/core';
 import type { DesktopAppState } from '../../../shared/ipc.js';
 import { SystemVolumeControl } from '../components/SystemVolumeControl.js';
+import { NightRoom, useNightShift } from '../components/NightShift.js';
 import {
   resolveCoolingAudioSrc,
   sharedBreathingAudio,
@@ -85,9 +86,9 @@ const ScheduledSleepCard: React.FC<{
       }`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-medium text-slate-200">
+        <div className="night-timer-title flex items-center gap-2 text-xs font-medium text-slate-200">
           <Timer className="h-3.5 w-3.5 text-[#7aa2f7]" />
-          <span>后台还有未跑完的任务？定时电源动作</span>
+          <span>AI 还在后台卷？设个定时电源，你先去睡</span>
         </div>
         <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-[#080a10] p-0.5 text-[11px]">
           {(['sleep', 'hibernate', 'shutdown'] as PowerActionType[]).map((act) => (
@@ -111,14 +112,14 @@ const ScheduledSleepCard: React.FC<{
 
       <p className="mt-1.5 text-[11px] text-slate-400">
         {powerAction === 'sleep' &&
-          `立刻静音锁屏，预计 ${previewTime} 自动睡眠（低功耗待机，明天秒醒保留全部窗口）。`}
+          `立刻静音锁屏，后台继续运行。预计 ${previewTime} 自动睡眠，唤醒后可继续工作。`}
         {powerAction === 'hibernate' &&
-          `立刻静音锁屏，预计 ${previewTime} 自动休眠（内存写入硬盘并断电，零耗电且保留窗口）。`}
+          `立刻静音锁屏，后台继续运行。预计 ${previewTime} 自动休眠，保留当前窗口。`}
         {powerAction === 'shutdown' &&
-          `立刻静音锁屏，预计 ${previewTime} 自动关机（彻底关闭所有程序，请确保重要进度已保存）。`}
+          `立刻静音锁屏，预计 ${previewTime} 自动关机。所有程序都将关闭，请先保存进度。`}
       </p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="night-timer-controls mt-3 flex flex-wrap items-center gap-2">
         {SLEEP_PRESETS.map((m) => (
           <button
             key={m}
@@ -285,6 +286,8 @@ export const SecondaryLockView: React.FC<{ state: DesktopAppState }> = ({ state 
 
 export const PrimaryLockView: React.FC<{ state: DesktopAppState }> = ({ state }) => {
   const { session, settings, stats, coolingProgress, volume } = state;
+  const night = useNightShift(settings);
+  const guarding = session.scheduledSleepAt != null && !session.scheduledSleepTriggered;
 
   // Unload inspiration state
   const [unloadText, setUnloadText] = useState('');
@@ -525,7 +528,12 @@ export const PrimaryLockView: React.FC<{ state: DesktopAppState }> = ({ state })
     : 0;
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#07090e] text-slate-100 select-none">
+    <div
+      className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#07090e] text-slate-100 select-none"
+      data-night-motion={night.animated || undefined}
+      data-night-art={night.enabled || undefined}
+      data-night-paused={night.paused || escapeModalOpen || undefined}
+    >
       {/* Top Status Bar with ALWAYS-AVAILABLE Bidirectional System Volume Sync */}
       <header className="z-20 flex items-center justify-between px-8 py-5">
         <div className="flex items-center gap-3">
@@ -569,7 +577,7 @@ export const PrimaryLockView: React.FC<{ state: DesktopAppState }> = ({ state })
       </header>
 
       {/* Main Centered Lockscreen Stage */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 pb-10">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center-safe overflow-y-auto px-6 pb-10">
         {/* PHASE 1: COOLING (UNLOAD -> BREATHE) */}
         {session.phase === 'COOLING' && coolingProgress && (
           <div className="flex w-full max-w-xl flex-col items-center">
@@ -778,17 +786,25 @@ export const PrimaryLockView: React.FC<{ state: DesktopAppState }> = ({ state })
 
         {/* PHASE 2: LOCKED_READY (5 min cooling finished, NOT auto-unlocked!) */}
         {session.phase === 'LOCKED_READY' && (
-          <div className="flex w-full max-w-lg flex-col items-center text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
+          <div className="night-complete flex w-full max-w-lg flex-col items-center text-center">
+            {night.enabled ? (
+              <div className="night-ready" aria-hidden="true">
+                <span className="night-sprite night-cat" />
+                <span className="night-sprite night-dream" />
+                <CheckCircle2 size={22} />
+              </div>
+            ) : (
+              <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-emerald-400/25 bg-emerald-400/10 text-emerald-300">
+                <CheckCircle2 className="h-8 w-8" />
+              </div>
+            )}
             <h1 className="mt-5 text-2xl font-medium text-slate-100">
               5 分钟冷静期已完成
             </h1>
             <p className="mt-2 text-sm text-slate-400">
               {volume.muted
-                ? '系统音量已自动静音，安心去睡吧。明天醒来就能看到今晚的早睡记录与灵感箱。'
-                : '大脑已平稳降频，现在就关屏去睡，把饱满的精力留给明天的自己。'}
+                ? '系统音量已自动静音——AI 负责卷，人负责睡，把好身体留给更强的模型。'
+                : '大脑已平稳降频，现在就关屏去睡，把饱满的精力留给明天的自己和更强的模型。'}
             </p>
 
             <div className="mt-7 flex w-full flex-col gap-3">
@@ -1161,10 +1177,16 @@ export const PrimaryLockView: React.FC<{ state: DesktopAppState }> = ({ state })
 
         {/* PHASE 6: SLEEP_MONITORING (Dim Quiet Overnight Lock) */}
         {session.phase === 'SLEEP_MONITORING' && (
-          <div className="flex w-full max-w-lg flex-col items-center text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-slate-500">
-              <Moon className="h-9 w-9" />
-            </div>
+          <div className="night-watch flex w-full max-w-lg flex-col items-center text-center">
+            {night.enabled ? (
+              <div key={guarding ? 'guard' : 'rest'} className="night-monitor" data-guarding={guarding || undefined} data-compact={showMonitorTimerPicker || undefined}>
+                <NightRoom sleeping={!guarding} />
+              </div>
+            ) : (
+              <div className="flex h-24 w-24 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.02] text-slate-500">
+                <Moon className="h-9 w-9" />
+              </div>
+            )}
             <div className="tabular-nums mt-6 text-5xl font-light tracking-widest text-slate-300/85">
               {formatClock(state.now)}
             </div>
@@ -1173,7 +1195,11 @@ export const PrimaryLockView: React.FC<{ state: DesktopAppState }> = ({ state })
               {sleepElapsedMin % 60} 分钟）
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {volume.muted ? '系统已静音，无打扰安心入睡' : '可点击右上角快速静音'}
+              {!volume.muted
+                ? '可点击右上角快速静音，安心去睡'
+                : guarding
+                  ? '系统已静音，AI 后台继续卷，你先睡个好觉'
+                  : '系统已静音。今晚就到这里，晚安。'}
             </p>
 
             {/* Scheduled Delayed Power Action Status Pill */}

@@ -83,6 +83,6 @@ export const App: React.FC = () => {
       return <PrimaryLockView state={state} />;
     case 'main':
     default:
-      return <MainPanelView state={state} />;
+      return <MainPanelView state={state} startWithCover />;
   }
 };

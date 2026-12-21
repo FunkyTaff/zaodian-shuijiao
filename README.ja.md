@@ -13,18 +13,18 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.1.1-73DACA?style=flat-square" alt="v1.1.1" />
+  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
 
 <a href="https://github.com/FunkyTaff/zaodian-shuijiao/raw/main/promo-video/output/zaodian-shuijiao-x-promo.mp4">
-  <img src="./promo-video/output/readme-cover.jpg" alt="Zaodian Shuijiao v1.1.1 デモ動画カバー" width="100%" />
+  <img src="./promo-video/output/readme-cover.jpg" alt="Zaodian Shuijiao v1.2.0 × 大睡理論 デモ動画カバー" width="100%" />
 </a>
 
 <p>
   <sub>
-    カバーをクリックして 64 秒の製品デモ動画を再生（1080p MP4） ·
+    カバーをクリックして 49 秒の「大睡理論」製品デモ動画を再生（1080p MP4） ·
     <a href="./promo-video/output/zaodian-shuijiao-x-promo.mp4">リポジトリ内の動画ファイルを見る</a> ·
     <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest">Windows ポータブル版をダウンロード</a>
   </sub>
@@ -44,6 +44,9 @@
 
 ## 主な機能
 
+- **ドット絵の夜勤シーン＆「大睡理論」隠しイースターエッグ（V1.2 新機能）**：
+  - **触って反応する茶トラ猫＆夜勤エージェント**：スキップ／再再生できる 2.35 秒のオープニングカバー、キーボードで眠る茶トラ猫（クリックすると目を開けてハートで反応）と夜勤ロボット（クリックで手を振る）を収録。予約電源ガード状態に連動し、就寝監視中は 12 秒でゆっくり暗転してアニメーションを完全停止（非表示時は自動停止で省電力）。設定で **動的／静的／オフ** およびカバー・チャイムを個別に切り替え可能。
+  - **月ロゴ 5 連打の認定証＆誤ロック防止**：左上の月ロゴを 5 連打すると 5 音のチャイムとともにイラスト入り「大睡理論・実践認定証」が開き、睡眠ログに応じた称号と名言を表示。尋問問題に大睡理論の 3 問を追加し、昼間の誤操作で即ロックされない二段階確認＆リハーサル案内も搭載。
 - **目標就寝時刻からの自動逆算（デフォルト 1 時間前）**：平日・週末それぞれの目標就寝時刻と就寝前バッファを設定すると、PC 終了時刻を自動算出します。30 分前警告に入ると今夜のスケジュールがロックされ、直前の先延ばしを防ぎます。
 - **集中を邪魔しない 3 段階カウントダウン予告**：
   - 残り 30 分：画面端の淡い暖色フィルター＋隅の控えめな通知（新しい作業を始めない合図）。
@@ -127,7 +130,7 @@ npm run package:win
 ```
 
 ### GitHub Release の自動公開
-`v*` 形式のタグをプッシュすると（例：`git tag v1.1.1 && git push origin v1.1.1`）、GitHub Actions（`windows-latest`）が自動でビルド・テスト・パッケージングを行い、ポータブル版 `.exe` と `.zip` を GitHub Releases へ公開します。Actions タブの `Release Windows` から手動実行も可能です。
+`v*` 形式のタグをプッシュすると（例：`git tag v1.2.0 && git push origin v1.2.0`）、GitHub Actions（`windows-latest`）が自動でビルド・テスト・パッケージングを行い、ポータブル版 `.exe` と `.zip` を GitHub Releases へ公開します。Actions タブの `Release Windows` から手動実行も可能です。
 
 ---
 

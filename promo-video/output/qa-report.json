@@ -1,119 +1,346 @@
 {
+  "edition": "大睡理论 · The Great Sleep Theory",
   "faststart": true,
   "moov": 36,
-  "mdat": 72184,
+  "mdat": 54332,
+  "sha256": "939b23afe369ea6bd6930e0dd87c6942b3dcdf062f056b8922be4f46bd5fc4e3",
+  "thumbnailSHA256": "692ee61fb30db2dd981c32212cd3c02a3a3ea4189d7640192ce1f20d9ce2e5ad",
+  "timeline": [
+    {
+      "scene": "大睡理论 · 像素夜班",
+      "startFrame": 0,
+      "endFrameExclusive": 100
+    },
+    {
+      "scene": "定时电源 · 选择 60 分钟后休眠",
+      "startFrame": 100,
+      "endFrameExclusive": 280
+    },
+    {
+      "scene": "静音锁屏 · 后台任务护航",
+      "startFrame": 280,
+      "endFrameExclusive": 380
+    },
+    {
+      "scene": "30 分钟预警",
+      "startFrame": 380,
+      "endFrameExclusive": 460
+    },
+    {
+      "scene": "10 分钟预警 · 灵感封存",
+      "startFrame": 460,
+      "endFrameExclusive": 600
+    },
+    {
+      "scene": "5 分钟倒数",
+      "startFrame": 600,
+      "endFrameExclusive": 660
+    },
+    {
+      "scene": "全屏冷静期 · 呼吸引导节选",
+      "startFrame": 660,
+      "endFrameExclusive": 800
+    },
+    {
+      "scene": "清醒拷问",
+      "startFrame": 800,
+      "endFrameExclusive": 940
+    },
+    {
+      "scene": "主面板左上角月亮 · 连点五下",
+      "startFrame": 940,
+      "endFrameExclusive": 1040
+    },
+    {
+      "scene": "连熬两晚 · 高危熬夜样本",
+      "startFrame": 1040,
+      "endFrameExclusive": 1120
+    },
+    {
+      "scene": "睡眠账本 · 七晚早睡",
+      "startFrame": 1120,
+      "endFrameExclusive": 1180
+    },
+    {
+      "scene": "首席院士 · 换一句与立刻践行大睡",
+      "startFrame": 1180,
+      "endFrameExclusive": 1320
+    },
+    {
+      "scene": "开源下载",
+      "startFrame": 1320,
+      "endFrameExclusive": 1480
+    }
+  ],
   "frames": [
     {
       "name": "shot-01.png",
       "frame": 0,
-      "seconds": 0
+      "seconds": 0,
+      "scene": "大睡理论 · 像素夜班"
     },
     {
       "name": "shot-02.png",
-      "frame": 113,
-      "seconds": 3.7667
+      "frame": 51,
+      "seconds": 1.7,
+      "scene": "大睡理论 · 像素夜班"
     },
     {
       "name": "shot-03.png",
-      "frame": 204,
-      "seconds": 6.8
+      "frame": 134,
+      "seconds": 4.4667,
+      "scene": "定时电源 · 选择 60 分钟后休眠"
     },
     {
       "name": "shot-04.png",
-      "frame": 329,
-      "seconds": 10.9667
+      "frame": 174,
+      "seconds": 5.8,
+      "scene": "定时电源 · 选择 60 分钟后休眠"
     },
     {
       "name": "shot-05.png",
-      "frame": 409,
-      "seconds": 13.6333
+      "frame": 223,
+      "seconds": 7.4333,
+      "scene": "定时电源 · 选择 60 分钟后休眠"
     },
     {
       "name": "shot-06.png",
-      "frame": 509,
-      "seconds": 16.9667
+      "frame": 255,
+      "seconds": 8.5,
+      "scene": "定时电源 · 选择 60 分钟后休眠"
     },
     {
       "name": "shot-07.png",
-      "frame": 539,
-      "seconds": 17.9667
+      "frame": 329,
+      "seconds": 10.9667,
+      "scene": "静音锁屏 · 后台任务护航"
     },
     {
       "name": "shot-08.png",
-      "frame": 614,
-      "seconds": 20.4667
+      "frame": 426,
+      "seconds": 14.2,
+      "scene": "30 分钟预警"
     },
     {
       "name": "shot-09.png",
-      "frame": 646,
-      "seconds": 21.5333
+      "frame": 483,
+      "seconds": 16.1,
+      "scene": "10 分钟预警 · 灵感封存"
     },
     {
       "name": "shot-10.png",
-      "frame": 708,
-      "seconds": 23.6
+      "frame": 518,
+      "seconds": 17.2667,
+      "scene": "10 分钟预警 · 灵感封存"
     },
     {
       "name": "shot-11.png",
-      "frame": 835,
-      "seconds": 27.8333
+      "frame": 570,
+      "seconds": 19,
+      "scene": "10 分钟预警 · 灵感封存"
     },
     {
       "name": "shot-12.png",
-      "frame": 901,
-      "seconds": 30.0333
+      "frame": 639,
+      "seconds": 21.3,
+      "scene": "5 分钟倒数"
     },
     {
       "name": "shot-13.png",
-      "frame": 1027,
-      "seconds": 34.2333
+      "frame": 712,
+      "seconds": 23.7333,
+      "scene": "全屏冷静期 · 呼吸引导节选"
     },
     {
       "name": "shot-14.png",
-      "frame": 1167,
-      "seconds": 38.9
+      "frame": 772,
+      "seconds": 25.7333,
+      "scene": "全屏冷静期 · 呼吸引导节选"
     },
     {
       "name": "shot-15.png",
-      "frame": 1294,
-      "seconds": 43.1333
+      "frame": 864,
+      "seconds": 28.8,
+      "scene": "清醒拷问"
     },
     {
       "name": "shot-16.png",
-      "frame": 1390,
-      "seconds": 46.3333
+      "frame": 911,
+      "seconds": 30.3667,
+      "scene": "清醒拷问"
     },
     {
       "name": "shot-17.png",
-      "frame": 1446,
-      "seconds": 48.2
+      "frame": 951,
+      "seconds": 31.7,
+      "scene": "主面板左上角月亮 · 连点五下"
     },
     {
       "name": "shot-18.png",
-      "frame": 1494,
-      "seconds": 49.8
+      "frame": 1001,
+      "seconds": 33.3667,
+      "scene": "主面板左上角月亮 · 连点五下"
     },
     {
       "name": "shot-19.png",
-      "frame": 1572,
-      "seconds": 52.4
+      "frame": 1024,
+      "seconds": 34.1333,
+      "scene": "主面板左上角月亮 · 连点五下"
     },
     {
       "name": "shot-20.png",
-      "frame": 1690,
-      "seconds": 56.3333
+      "frame": 1082,
+      "seconds": 36.0667,
+      "scene": "连熬两晚 · 高危熬夜样本"
     },
     {
       "name": "shot-21.png",
-      "frame": 1824,
-      "seconds": 60.8
+      "frame": 1174,
+      "seconds": 39.1333,
+      "scene": "睡眠账本 · 七晚早睡"
     },
     {
       "name": "shot-22.png",
-      "frame": 1919,
-      "seconds": 63.9667
+      "frame": 1218,
+      "seconds": 40.6,
+      "scene": "首席院士 · 换一句与立刻践行大睡"
+    },
+    {
+      "name": "shot-23.png",
+      "frame": 1259,
+      "seconds": 41.9667,
+      "scene": "首席院士 · 换一句与立刻践行大睡"
+    },
+    {
+      "name": "shot-24.png",
+      "frame": 1303,
+      "seconds": 43.4333,
+      "scene": "首席院士 · 换一句与立刻践行大睡"
+    },
+    {
+      "name": "shot-25.png",
+      "frame": 1398,
+      "seconds": 46.6,
+      "scene": "开源下载"
+    },
+    {
+      "name": "shot-26.png",
+      "frame": 1479,
+      "seconds": 49.3,
+      "scene": "开源下载"
     }
   ],
+  "decode": {
+    "frames": 1480,
+    "black": [],
+    "stills": [],
+    "integratedLUFS": -19.8,
+    "truePeakDBTP": -3.7
+  },
+  "chrome": {
+    "chrome": "159.0.8154.112",
+    "duration": 49.333333,
+    "width": 1920,
+    "height": 1080,
+    "ended": true,
+    "error": null,
+    "muted": true,
+    "playbackRate": 1,
+    "continuousPlayback": true,
+    "seekTail": true,
+    "samples": [
+      {
+        "requested": 0,
+        "decoded": 0.033333
+      },
+      {
+        "requested": 7.4,
+        "decoded": 7.433333
+      },
+      {
+        "requested": 10.9,
+        "decoded": 10.933333
+      },
+      {
+        "requested": 17.2,
+        "decoded": 17.233333
+      },
+      {
+        "requested": 23.5,
+        "decoded": 23.533333
+      },
+      {
+        "requested": 29.2,
+        "decoded": 29.233333
+      },
+      {
+        "requested": 33.98,
+        "decoded": 34
+      },
+      {
+        "requested": 36.2,
+        "decoded": 36.233333
+      },
+      {
+        "requested": 41.9,
+        "decoded": 41.933333
+      },
+      {
+        "requested": 48.663333333333334,
+        "decoded": 48.666667
+      }
+    ],
+    "seeking": {
+      "totalVideoFrames": 386,
+      "droppedVideoFrames": 1
+    },
+    "continuous": {
+      "totalVideoFrames": 1476,
+      "droppedVideoFrames": 0
+    }
+  },
+  "sourceCapture": {
+    "sources": {
+      "../apps/desktop/renderer/src/views/MainPanelView.tsx": "844be6665e94fce9fedc3080e097d01c08ab3c374a0938de6fd136c19edfe834",
+      "../apps/desktop/renderer/src/views/LockscreenView.tsx": "b5c1bd8b1f231549a1f380aa519d4b8b2f98094243a1ffb9954f5fd6675f3b29",
+      "../apps/desktop/renderer/src/views/WarningOverlays.tsx": "2099a57f52c10bd802a65b7c5e63a6deba95ea0d72674ddaab950f26df52ce0e",
+      "../apps/desktop/renderer/src/components/SystemVolumeControl.tsx": "b360651d4453ce913f361788cb88d8fc15ef57a9c05002af59e976abdf870850",
+      "../apps/desktop/renderer/src/index.css": "fe364fe8f1d58de2aed4eb38248696b3e89aac92b7204cd1a8da5390d1cfcad3",
+      "../packages/core/src/defaults.ts": "f6ac4b0d5c1690410cd74d0097dc26a7833fb824a8ff513e1dd68c725ad234d7",
+      "../packages/core/src/ledger/ledger.ts": "2875461b7d95f5e35e35770bd29b49e5465cd01b8896cb597bb8b528696ad0ec",
+      "../packages/core/src/state-machine/nightMachine.ts": "325a16e91bbd524a34a208370306456d6de618dd085815ddd9a97a2f87886645"
+    },
+    "before": {
+      "streak": 0,
+      "late": 2,
+      "perfect": 8
+    },
+    "after": {
+      "streak": 7,
+      "late": 0,
+      "perfect": 15
+    },
+    "calls": [
+      [
+        "scheduleSleepAfter",
+        60,
+        null,
+        "hibernate"
+      ],
+      [
+        "cancelInterrogation"
+      ],
+      [
+        "addInspiration",
+        "明天让 AI 给登录页补一组测试。",
+        "warn_10m"
+      ],
+      [
+        "sleepNow"
+      ]
+    ]
+  },
+  "scope": "Local Chrome playback. React views with example records and in-memory IPC. No native power operation or upload to X.",
   "streams": [
     {
       "index": 0,
@@ -145,11 +372,11 @@
       "time_base": "1/15360",
       "start_pts": 0,
       "start_time": "0.000000",
-      "duration_ts": 983040,
-      "duration": "64.000000",
-      "bit_rate": "4009630",
+      "duration_ts": 757760,
+      "duration": "49.333333",
+      "bit_rate": "3274649",
       "bits_per_raw_sample": "8",
-      "nb_frames": "1920",
+      "nb_frames": "1480",
       "extradata_size": 51,
       "disposition": {
         "default": 1,
@@ -204,10 +431,10 @@
       "time_base": "1/48000",
       "start_pts": 0,
       "start_time": "0.000000",
-      "duration_ts": 3072000,
-      "duration": "64.000000",
-      "bit_rate": "195868",
-      "nb_frames": "3001",
+      "duration_ts": 2368000,
+      "duration": "49.333333",
+      "bit_rate": "190033",
+      "nb_frames": "2314",
       "extradata_size": 5,
       "disposition": {
         "default": 1,
@@ -244,9 +471,9 @@
     "format_name": "mov,mp4,m4a,3gp,3g2,mj2",
     "format_long_name": "QuickTime / MOV",
     "start_time": "0.000000",
-    "duration": "64.000000",
-    "size": "33716697",
-    "bit_rate": "4214587",
+    "duration": "49.333333",
+    "size": "21420382",
+    "bit_rate": "3473575",
     "probe_score": 100,
     "tags": {
       "major_brand": "isom",

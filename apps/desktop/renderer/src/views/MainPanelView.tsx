@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -11,6 +11,7 @@ import {
   Copy,
   Droplets,
   Eye,
+  Expand,
   Feather,
   Flame,
   FolderOpen,
@@ -31,12 +32,14 @@ import {
   Trash2,
   Upload,
   Volume2,
+  X,
 } from 'lucide-react';
 import {
   BREATHING_PATTERNS,
   COOLING_AUDIO_TRACKS,
   computeShutdownTimeOfDay,
   formatTimeOfDay,
+  isLockscreenPhase,
   type BreathingPresetId,
   type CoolingAudioTrackId,
   type QuestionItem,
@@ -46,6 +49,7 @@ import {
 } from '@zaodian/core';
 import type { DesktopAppState, SimulationTarget } from '../../../shared/ipc.js';
 import { SystemVolumeControl } from '../components/SystemVolumeControl.js';
+import { NightCover, NightPreferences, NightRoom, useNightShift } from '../components/NightShift.js';
 import { sharedBreathingAudio } from '../utils/breathingAudio.js';
 
 type NavTab = 'overview' | 'ledger' | 'inspirations' | 'questions' | 'settings';
@@ -96,10 +100,121 @@ const TIER_META: Record<
   },
 };
 
-export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) => {
+const GREAT_SLEEP_QUOTES = [
+  'AI 负责卷，人负责睡——把更好的身体，留给更强的模型。',
+  '今天熬大夜死磕的技巧，保质期可能只有两个月；但好好睡一觉的身体红利，能吃一辈子。',
+  '能攒成「技术顺差」留给明天更强 AI 的活儿，今晚就别拿黑眼圈硬扛了。',
+  '后台 Agent 继续跑，你先关灯睡觉——设定定时休眠，让算力替你加班。',
+  '技术进步的本意是解放人类，不是拿机器的迭代速度反向榨干你。',
+  '把最好玩的 Prompt 封进灵感箱，睡觉就是「快进到明天」的快捷键。',
+];
+
+export const MainPanelView: React.FC<{ state: DesktopAppState; startWithCover?: boolean }> = ({
+  state, startWithCover = false,
+}) => {
   const [tab, setTab] = useState<NavTab>('overview');
   const { settings, schedule, session, stats, volume, questions, inspirations, records } =
     state;
+  const night = useNightShift(settings);
+  const locked = isLockscreenPhase(session.phase);
+  const [cover, setCover] = useState<'intro' | 'replay' | null>(() =>
+    startWithCover && night.animated && night.intro && session.phase === 'IDLE' &&
+    !session.isSimulation && !state.lastSettledRecord ? 'intro' : null,
+  );
+  const dismissCover = useCallback(() => setCover(null), []);
+  useEffect(() => {
+    if (locked || !night.enabled || (cover === 'intro' && (!night.animated || session.phase !== 'IDLE'))) {
+      setCover(null);
+    }
+  }, [locked, night.enabled, night.animated, session.phase, cover]);
+
+  // Great Sleep Theory easter egg (click header moon logo 5 times)
+  const [eggClicks, setEggClicks] = useState(0);
+  const [showGreatSleepEgg, setShowGreatSleepEgg] = useState(false);
+  const [eggQuoteIdx, setEggQuoteIdx] = useState(0);
+  const [confirmEggSleep, setConfirmEggSleep] = useState(false);
+  const [confirmDaytimeSleepNow, setConfirmDaytimeSleepNow] = useState(false);
+  const eggTimerRef = useRef<number | null>(null);
+  const sleepConfirmTimerRef = useRef<number | null>(null);
+
+  const closeGreatSleepEgg = () => {
+    setShowGreatSleepEgg(false);
+    setConfirmEggSleep(false);
+  };
+  const logoRef = useRef<HTMLButtonElement>(null);
+
+  const handleLogoEasterEggClick = () => {
+    if (eggTimerRef.current !== null) {
+      window.clearTimeout(eggTimerRef.current);
+    }
+    const next = eggClicks + 1;
+    if (night.enabled && night.chime && !volume.muted && !locked && !previewTrackId) {
+      try {
+        sharedBreathingAudio.playMoonNote(next);
+      } catch {
+        // A missing audio device must never prevent opening the certificate.
+      }
+    }
+    if (next >= 5) {
+      setEggClicks(0);
+      setEggQuoteIdx(Math.floor(Math.random() * GREAT_SLEEP_QUOTES.length));
+      setShowGreatSleepEgg(true);
+      return;
+    }
+    setEggClicks(next);
+    eggTimerRef.current = window.setTimeout(() => {
+      setEggClicks(0);
+      eggTimerRef.current = null;
+    }, 2800);
+  };
+
+  useEffect(() => () => {
+    if (eggTimerRef.current !== null) window.clearTimeout(eggTimerRef.current);
+    if (sleepConfirmTimerRef.current !== null) window.clearTimeout(sleepConfirmTimerRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!showGreatSleepEgg) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeGreatSleepEgg();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      logoRef.current?.focus({ preventScroll: true });
+    };
+  }, [showGreatSleepEgg]);
+
+  const greatSleepRank = useMemo(() => {
+    if (stats.currentLateNightStreak >= 2) {
+      return {
+        title: '高危熬夜样本（连 AI 都在劝你快睡）',
+        badgeClass: 'border-rose-400/35 bg-rose-500/15 text-rose-200',
+      };
+    }
+    if (stats.currentLateNightStreak === 1) {
+      return {
+        title: '轻微过载（今晚止损，立刻回正）',
+        badgeClass: 'border-amber-400/35 bg-amber-500/15 text-amber-200',
+      };
+    }
+    if (stats.currentEarlyStreak >= 7) {
+      return {
+        title: '大睡理论首席院士',
+        badgeClass: 'border-emerald-400/35 bg-emerald-400/15 text-emerald-200',
+      };
+    }
+    if (stats.currentEarlyStreak >= 3) {
+      return {
+        title: '稳健「技术顺差」持有者',
+        badgeClass: 'border-[#7aa2f7]/40 bg-[#7aa2f7]/15 text-[#b4ccff]',
+      };
+    }
+    return {
+      title: '大睡理论见习研究员',
+      badgeClass: 'border-[#7aa2f7]/35 bg-[#7aa2f7]/12 text-[#a9c4ff]',
+    };
+  }, [stats.currentEarlyStreak, stats.currentLateNightStreak]);
 
   // Tonight override state
   const [overrideInput, setOverrideInput] = useState('23:00');
@@ -257,17 +372,37 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
   );
 
   return (
-    <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b0d12] text-slate-100">
+    <div
+      className="flex h-screen w-screen flex-col overflow-hidden bg-[#0b0d12] text-slate-100"
+      data-night-motion={night.animated || undefined}
+      data-night-paused={night.paused || locked || undefined}
+    >
       {/* Custom Minimal Dark Titlebar */}
-      <header className="titlebar-drag flex h-[38px] shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0b0d12] pl-4 pr-36">
+      <header inert={showGreatSleepEgg} className="titlebar-drag flex h-[38px] shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0b0d12] pl-4 pr-36">
         <div className="flex items-center gap-2.5">
-          <Moon className="h-4 w-4 text-[#7aa2f7]" />
-          <span className="text-xs font-semibold tracking-wider text-slate-200">
-            早点睡觉
-          </span>
+          <button
+            ref={logoRef}
+            type="button"
+            onClick={handleLogoEasterEggClick}
+            className="titlebar-no-drag group flex items-center gap-2 rounded-lg px-1.5 py-0.5 text-left transition hover:bg-white/[0.04]"
+            title="早点睡觉 · AI 负责卷，人负责睡"
+          >
+            <Moon key={eggClicks} className="night-logo h-4 w-4 text-[#7aa2f7] transition group-hover:rotate-[-10deg] group-hover:text-[#9cbcff]" data-tapped={eggClicks > 0 || undefined} />
+            <span className="text-xs font-semibold tracking-wider text-slate-200">
+              早点睡觉
+            </span>
+          </button>
           <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[10px] text-slate-400">
-            V1.1 · Windows
+            V1.2 · Windows
           </span>
+          {eggClicks >= 2 && (
+            <span key={eggClicks} className="night-signal inline-flex items-center gap-2 rounded-full border border-[#7aa2f7]/30 bg-[#7aa2f7]/10 px-2 py-0.5 text-[10px] text-[#a9c4ff]">
+              大睡信号 {eggClicks}/5
+              {night.enabled && <span className="night-bars" aria-hidden="true">
+                {[1, 2, 3, 4, 5].map((i) => <i key={i} data-on={i <= eggClicks || undefined} />)}
+              </span>}
+            </span>
+          )}
           {session.isSimulation && (
             <span className="rounded-full border border-indigo-400/35 bg-indigo-500/15 px-2 py-0.5 text-[10px] text-indigo-300">
               演练模式运行中
@@ -287,7 +422,7 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div inert={showGreatSleepEgg} className="flex min-h-0 flex-1">
         {/* Left Navigation Rail */}
         <aside className="flex w-52 shrink-0 flex-col justify-between border-r border-white/[0.06] bg-[#0d1017] p-3">
           <nav className="space-y-1">
@@ -333,7 +468,7 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
                 <p className="mt-1 text-[11px] opacity-80">
                   {stats.currentLateNightStreak >= 2
                     ? '高危：已达连熬红线，今晚务必执行冷却期！'
-                    : '今晚守住底线，别形成连熬生病循环。'}
+                    : '今晚守住底线，别拿健康去追模型迭代速度。'}
                 </p>
               </div>
             ) : stats.currentEarlyStreak === 0 && stats.weeklyMissedNights > 0 ? (
@@ -353,7 +488,7 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
                   连续早睡 {stats.currentEarlyStreak} 晚
                 </div>
                 <p className="mt-1 text-[11px] text-emerald-200/70">
-                  保持精力满格，白天才是主策划的黄金时间。
+                  AI 负责卷，人负责睡——把好身体留给更强的模型。
                 </p>
               </div>
             )}
@@ -361,7 +496,7 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
         </aside>
 
         {/* Main Content Canvas */}
-        <main className="min-w-0 flex-1 overflow-y-auto p-6">
+        <main key={tab} className="night-content min-w-0 flex-1 overflow-y-auto p-6">
           {/* TAB 1: OVERVIEW */}
           {tab === 'overview' && (
             <div className="mx-auto max-w-4xl space-y-5">
@@ -412,10 +547,18 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
               )}
 
               {/* Hero Tonight Countdown Card */}
-              <section className="rounded-3xl border border-white/[0.08] bg-[#121620] p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <div className="flex items-center gap-2 text-xs text-slate-400">
+              <section data-night-hero={night.enabled || undefined} className="rounded-3xl border border-white/[0.08] bg-[#121620] p-6">
+                <div className="night-summary flex flex-wrap items-start justify-between gap-4">
+                  {night.enabled && (
+                    <div className="night-window">
+                      <NightRoom interactive={night.animated} paused={!!cover || showGreatSleepEgg} />
+                      <button type="button" className="night-expand" aria-label="重看封面" title="重看封面" onClick={() => setCover('replay')}>
+                        <Expand size={14} />
+                      </button>
+                    </div>
+                  )}
+                  <div className="night-times">
+                    <div className="night-plan flex flex-wrap items-center gap-2 text-xs text-slate-400">
                       <span>
                         今晚作息（{schedule.isWeekend ? '周末夜' : '工作日夜'}
                         {schedule.isOverridden ? ' · 临时调整' : ''}）
@@ -426,14 +569,14 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
                       <span className="tabular-nums">缓冲 {settings.bufferMinutes} 分钟</span>
                     </div>
 
-                    <div className="mt-3 flex items-baseline gap-4">
+                    <div className="night-digits mt-3 flex items-start gap-4">
                       <div>
                         <div className="text-[11px] text-slate-500">倒推关电脑时间</div>
                         <div className="tabular-nums mt-0.5 text-4xl font-semibold tracking-tight text-slate-100">
                           {shutdownStr}
                         </div>
                       </div>
-                      <div className="h-10 w-px bg-white/10" />
+                      <div className="mt-3 h-10 w-px self-center bg-white/10" />
                       <div>
                         <div className="text-[11px] text-slate-500">距离锁屏冷静期还有</div>
                         <div className="tabular-nums mt-0.5 text-3xl font-light text-[#7aa2f7]">
@@ -445,16 +588,42 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
 
                   <button
                     type="button"
-                    onClick={() => void window.zaodianApi.sleepNow()}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-[#7aa2f7] px-5 py-3 text-xs font-semibold text-slate-950 transition hover:bg-[#91b4ff]"
+                    onClick={() => {
+                      const needsDaytimeConfirm =
+                        !session.isSimulation && msUntilShutdown > 60 * 60_000;
+                      if (needsDaytimeConfirm && !confirmDaytimeSleepNow) {
+                        setConfirmDaytimeSleepNow(true);
+                        if (sleepConfirmTimerRef.current !== null) {
+                          window.clearTimeout(sleepConfirmTimerRef.current);
+                        }
+                        sleepConfirmTimerRef.current = window.setTimeout(() => {
+                          setConfirmDaytimeSleepNow(false);
+                          sleepConfirmTimerRef.current = null;
+                        }, 4000);
+                        return;
+                      }
+                      setConfirmDaytimeSleepNow(false);
+                      if (sleepConfirmTimerRef.current !== null) {
+                        window.clearTimeout(sleepConfirmTimerRef.current);
+                        sleepConfirmTimerRef.current = null;
+                      }
+                      void window.zaodianApi.sleepNow();
+                    }}
+                    className={`night-sleep inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-xs font-semibold transition ${
+                      confirmDaytimeSleepNow
+                        ? 'border border-amber-300/60 bg-amber-400 text-slate-950 hover:bg-amber-300'
+                        : 'bg-[#7aa2f7] text-slate-950 hover:bg-[#91b4ff]'
+                    }`}
                   >
                     <Moon className="h-4 w-4" />
-                    现在就睡（进入 5 分钟冷静期）
+                    {confirmDaytimeSleepNow
+                      ? '确认白天立刻全屏锁屏？（再点确认）'
+                      : '现在就睡（进入 5 分钟冷静期）'}
                   </button>
                 </div>
 
                 {/* One-time Tonight Override Strip */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+                <div className="night-override mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
                   <div className="flex items-center gap-2 text-xs text-slate-400">
                     <Clock className="h-3.5 w-3.5 text-slate-500" />
                     <span>
@@ -1040,6 +1209,8 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
                       <button
                         key={cell.key}
                         type="button"
+                        data-night-record={cell.record?.settlementTier}
+                        style={{ animationDelay: `${(cell.day - 1) * 10}ms` }}
                         onClick={() => setSelectedDayKey(cell.key ?? null)}
                         className={`tabular-nums flex h-11 flex-col items-center justify-center rounded-xl border text-xs transition ${
                           cell.record
@@ -1445,6 +1616,7 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
           {/* TAB 5: SETTINGS */}
           {tab === 'settings' && (
             <div className="mx-auto max-w-4xl space-y-5">
+              <NightPreferences night={night} onReplay={() => setCover('replay')} />
               {/* 1. Schedule & Reverse Calculation */}
               <section className="rounded-2xl border border-white/[0.08] bg-[#121620] p-5 space-y-4">
                 <div className="flex items-center gap-2">
@@ -2218,6 +2390,167 @@ export const MainPanelView: React.FC<{ state: DesktopAppState }> = ({ state }) =
           )}
         </main>
       </div>
+
+      {cover && !locked && <NightCover replay={cover === 'replay'} onClose={dismissCover} />}
+
+      {/* Hidden Easter Egg Modal: The Great Sleep Theory Certificate */}
+      {showGreatSleepEgg && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          onClick={closeGreatSleepEgg}
+        >
+          <div
+            className="night-certificate w-full max-w-md rounded-3xl border border-[#7aa2f7]/25 bg-[#10141f] p-6 shadow-2xl"
+            data-illustrated={night.enabled || undefined}
+            role="dialog"
+            aria-modal="true"
+            aria-label="大睡理论 · 桌面端践行认证"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {night.enabled && <div className="night-seal"><NightRoom /></div>}
+            <div className="relative flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7aa2f7]/30 bg-[#7aa2f7]/12 px-2.5 py-0.5 text-[10px] font-medium tracking-wider text-[#a9c4ff]">
+                <Sparkles className="h-3 w-3" />
+                THE GREAT SLEEP THEORY · 隐藏彩蛋
+              </span>
+              <button
+                type="button"
+                autoFocus
+                onClick={closeGreatSleepEgg}
+                className="rounded-lg p-1 text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-200"
+                title="关闭 (Esc)"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="night-certificate-title relative mt-4 flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#7aa2f7]/25 bg-[#7aa2f7]/12 text-[#8cb0ff]">
+                <Moon className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-slate-100">
+                  大睡理论 · 桌面端践行认证
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  AI 负责卷，人负责睡。把更好的身体，留给更强的模型。
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between rounded-2xl border border-white/[0.06] bg-[#0b0d12] px-3.5 py-2.5">
+              <span className="text-[11px] text-slate-400">当前践行评级</span>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${greatSleepRank.badgeClass}`}
+              >
+                {greatSleepRank.title}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2.5">
+              <div className="rounded-2xl border border-white/[0.06] bg-[#0b0d12] p-3 text-center">
+                <div className="text-[10px] text-slate-500">已攒睡眠红利</div>
+                <div className="tabular-nums mt-1 text-lg font-semibold text-[#73daca]">
+                  {stats.totalPerfectNights}
+                  <span className="ml-0.5 text-[11px] font-normal text-slate-400">晚</span>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/[0.06] bg-[#0b0d12] p-3 text-center">
+                <div className="text-[10px] text-slate-500">早睡连击</div>
+                <div className="tabular-nums mt-1 text-lg font-semibold text-[#7aa2f7]">
+                  {stats.currentEarlyStreak}
+                  <span className="ml-0.5 text-[11px] font-normal text-slate-400">晚</span>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-white/[0.06] bg-[#0b0d12] p-3 text-center">
+                <div className="text-[10px] text-slate-500">连熬风险</div>
+                <div
+                  className={`tabular-nums mt-1 text-lg font-semibold ${
+                    stats.currentLateNightStreak > 0 ? 'text-rose-300' : 'text-slate-300'
+                  }`}
+                >
+                  {stats.currentLateNightStreak}
+                  <span className="ml-0.5 text-[11px] font-normal text-slate-400">晚</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+              <div className="flex items-center justify-between text-[10px] text-slate-500">
+                <span>今日大睡箴言</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEggQuoteIdx((prev) => (prev + 1) % GREAT_SLEEP_QUOTES.length)
+                  }
+                  className="text-[#7aa2f7] transition hover:text-[#a9c4ff]"
+                >
+                  换一句
+                </button>
+              </div>
+              <p key={eggQuoteIdx} className="night-quote mt-1.5 text-xs leading-relaxed text-slate-200">
+                「{GREAT_SLEEP_QUOTES[eggQuoteIdx]}」
+              </p>
+            </div>
+
+            {confirmEggSleep ? (
+              <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5">
+                <p className="text-[11px] leading-relaxed text-amber-200">
+                  这会立即开启<strong>真实多屏全屏锁屏</strong>（含键盘拦截与 5 分钟冷静期）。如果只是想先试看效果，建议改用可随时退出的演练预览。
+                </p>
+                <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmEggSleep(false)}
+                    className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[11px] text-slate-300 transition hover:bg-white/[0.08]"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeGreatSleepEgg();
+                      void window.zaodianApi.startSimulation('COOLING');
+                    }}
+                    className="rounded-lg border border-indigo-400/40 bg-indigo-500/20 px-3 py-1.5 text-[11px] font-medium text-indigo-200 transition hover:bg-indigo-500/30"
+                  >
+                    改用演练预览（随时退）
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeGreatSleepEgg();
+                      void window.zaodianApi.sleepNow();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-amber-400 px-3 py-1.5 text-[11px] font-semibold text-slate-950 transition hover:bg-amber-300"
+                  >
+                    <Moon className="h-3 w-3" />
+                    确认立刻锁屏
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-5 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmEggSleep(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 py-2 text-xs text-slate-300 transition hover:bg-white/[0.08]"
+                >
+                  <Moon className="h-3.5 w-3.5 text-[#7aa2f7]" />
+                  立刻践行大睡
+                </button>
+                <button
+                  type="button"
+                  onClick={closeGreatSleepEgg}
+                  className="rounded-xl bg-[#7aa2f7] px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-[#91b4ff]"
+                >
+                  今晚一定早睡
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
