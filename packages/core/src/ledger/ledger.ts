@@ -128,6 +128,127 @@ export function applyManualBackfillRecord(
   };
 }
 
+export interface SleepRecordAdjustmentPayload {
+  /**
+   * - 'overdraft': 对系统判定的 perfect/recovered 单向诚实降级；或将 missed/manualBackfill 补录为熬夜
+   * - 'perfect': 仅允许对 missed/manualBackfill 补录为早睡（禁止将系统判定的熬夜/中断洗白）
+   * - 'missed': 仅允许将 manualBackfill 还原为未打卡
+   * - 'restore_original': 仅允许将曾降级修正的记录恢复到 systemOriginalTier
+   */
+  tier?: 'perfect' | 'overdraft' | 'missed' | 'restore_original';
+  /** 可选备注；传空字符串表示清除，undefined 表示保留原备注 */
+  note?: string;
+}
+
+/**
+ * 统一的诚实修正入口：
+ * 1. 系统判定的早睡（perfect / recovered）允许单向降级为 overdraft，并保留 systemOriginalTier 支持撤销；
+ * 2. 系统判定的熬夜/异常中断（overdraft / interrupted）禁止洗白为早睡，但允许补充/修改真实备注；
+ * 3. 未打卡（missed）或手动补录记录支持双向补录与备注。
+ */
+export function adjustSleepDayRecord(
+  records: Record<string, SleepDayRecord>,
+  nightKey: string,
+  payload: SleepRecordAdjustmentPayload,
+  settings: AppSettings,
+): { ok: true; records: Record<string, SleepDayRecord>; record: SleepDayRecord } | { ok: false; reason: string } {
+  const existing = records[nightKey];
+  const hasNoteUpdate = payload.note !== undefined;
+  const normalizedNote = hasNoteUpdate
+    ? (payload.note!.trim().slice(0, 200) || undefined)
+    : existing?.manualNote;
+
+  // 场景 1：尚无记录或属于未打卡 / 手动补录记录
+  if (!existing || existing.settlementTier === 'missed' || existing.manualBackfill) {
+    if (payload.tier === 'restore_original') {
+      return { ok: false, reason: '该日期没有可恢复的系统原判记录' };
+    }
+    const base = existing ?? createMissedDayRecord(nightKey, settings);
+    const nextTier: SettlementTier = payload.tier ?? base.settlementTier;
+    const updated: SleepDayRecord = {
+      ...base,
+      settlementTier: nextTier,
+      coolingCompleted: nextTier === 'perfect',
+      manualBackfill: nextTier !== 'missed',
+      manualAdjusted: false,
+      systemOriginalTier: undefined,
+      manualNote: normalizedNote,
+    };
+    return {
+      ok: true,
+      record: updated,
+      records: { ...records, [nightKey]: updated },
+    };
+  }
+
+  // 场景 2：系统真实结算记录
+  // 2a. 仅修改备注
+  if (!payload.tier) {
+    const updated: SleepDayRecord = {
+      ...existing,
+      manualNote: normalizedNote,
+    };
+    return {
+      ok: true,
+      record: updated,
+      records: { ...records, [nightKey]: updated },
+    };
+  }
+
+  // 2b. 撤销诚实降级，严格恢复到系统原判
+  if (payload.tier === 'restore_original') {
+    if (!existing.manualAdjusted || !existing.systemOriginalTier) {
+      return { ok: false, reason: '该记录未被手动降级，无需恢复' };
+    }
+    const updated: SleepDayRecord = {
+      ...existing,
+      settlementTier: existing.systemOriginalTier,
+      systemOriginalTier: undefined,
+      manualAdjusted: false,
+      manualNote: hasNoteUpdate ? normalizedNote : undefined,
+    };
+    return {
+      ok: true,
+      record: updated,
+      records: { ...records, [nightKey]: updated },
+    };
+  }
+
+  // 2c. 单向诚实降级为熬夜（或对已是熬夜/中断的记录补充备注）
+  if (payload.tier === 'overdraft') {
+    if (existing.settlementTier === 'perfect' || existing.settlementTier === 'recovered') {
+      const updated: SleepDayRecord = {
+        ...existing,
+        systemOriginalTier: existing.systemOriginalTier ?? existing.settlementTier,
+        settlementTier: 'overdraft',
+        manualAdjusted: true,
+        manualNote: normalizedNote,
+      };
+      return {
+        ok: true,
+        record: updated,
+        records: { ...records, [nightKey]: updated },
+      };
+    }
+    // 已是系统判定的熬夜或异常中断，或已降级过：只更新备注，保留原状态
+    const updated: SleepDayRecord = {
+      ...existing,
+      manualNote: normalizedNote,
+    };
+    return {
+      ok: true,
+      record: updated,
+      records: { ...records, [nightKey]: updated },
+    };
+  }
+
+  // 2d. 禁止将系统判定记录手动洗白为 perfect 或抹除为 missed
+  return {
+    ok: false,
+    reason: '为防止自我欺骗，系统判定的记录不支持手动上调或抹除；若曾降级，请使用“恢复系统原判”',
+  };
+}
+
 /**
  * 根据当晚会话与静置时长生成次日结算记录
  */

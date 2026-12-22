@@ -25,6 +25,7 @@ const api: ZaodianDesktopApi = {
 
   sleepNow: () => ipcRenderer.invoke('night:sleep-now'),
   skipUnload: () => ipcRenderer.invoke('night:skip-unload'),
+  skipCoolingToReady: () => ipcRenderer.invoke('night:skip-cooling-to-ready'),
   startInterrogation: () => ipcRenderer.invoke('night:start-interrogation'),
   cancelInterrogation: () => ipcRenderer.invoke('night:cancel-interrogation'),
   submitInterrogation: (answers) =>
@@ -55,7 +56,13 @@ const api: ZaodianDesktopApi = {
 
   addInspiration: (content, source) =>
     ipcRenderer.invoke('inspiration:add', { content, source }),
+  deleteInspiration: (id) => ipcRenderer.invoke('inspiration:delete', id),
+  exportInspirationsMarkdown: () => ipcRenderer.invoke('inspiration:export-md'),
   openInspirationsFolder: () => ipcRenderer.invoke('inspiration:open-folder'),
+  saveJournal: (dayKey, content, mood) =>
+    ipcRenderer.invoke('journal:save', { dayKey, content, mood }),
+  deleteJournal: (dayKey) => ipcRenderer.invoke('journal:delete', dayKey),
+  openJournalsFolder: () => ipcRenderer.invoke('journal:open-folder'),
   addQuestion: (text, category, highImpact, source) =>
     ipcRenderer.invoke('question:add', { text, category, highImpact, source }),
   updateQuestion: (id, patch) =>
@@ -63,6 +70,8 @@ const api: ZaodianDesktopApi = {
   deleteQuestion: (id) => ipcRenderer.invoke('question:delete', id),
   backfillNightRecord: (nightKey, tier) =>
     ipcRenderer.invoke('ledger:backfill-night', { nightKey, tier }),
+  adjustNightRecord: (nightKey, payload) =>
+    ipcRenderer.invoke('ledger:adjust-night', { nightKey, payload }),
 
   startDaytimeRest: (kind) => ipcRenderer.invoke('daytime:start-rest', kind),
   snoozeDaytimePrompt: () => ipcRenderer.invoke('daytime:snooze'),

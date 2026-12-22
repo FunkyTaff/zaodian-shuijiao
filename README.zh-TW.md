@@ -13,7 +13,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/Version-v1.2.1-73DACA?style=flat-square" alt="v1.2.1" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -69,8 +69,9 @@
   - **短/長休循環**：單一計時器避免頻繁彈窗，預設每 30 分鐘觸發（2 輪 30 秒不打斷心流短休遠眺護眼/喝水 → 第 3 輪 5 分鐘徹底放鬆長休起身伸展）；待還長休時若主動短休不會跳過長休，關閉彈窗如實記為未休而不推進輪次。
   - **溫和低打擾 + 主動休整遮罩**：打字心流間隙先顯示小膠囊、停手後柔和展開非搶焦點卡片並附單音輕提示；點擊進入多螢幕暗夜休整遮罩（主螢幕倒數、副螢幕極簡暗屏、長休支援一鍵鎖定 Windows），隨時按 `Esc` 零阻力退出，也可切換為右下角小視窗倒數。
   - **真實連續用屏與飲水防起夜**：閱讀/等 AI 不誤暫停、離開鍵鼠 ≥5 分鐘自動重置並跨重啟續接、概覽同屏展示「目前連續用屏」與「今日累計用屏」；支援每日飲水杯數打卡（睡前 90 分鐘自動停催防起夜）、一鍵專注免打擾，進入晚間 `WARN_30M` 自動靜默退場。
-- **誠實睡眠帳本 & 漏打卡自動辨識**：
-  - 自動補齊未開啟軟體的空白日期為 **「未打卡（缺卡）」**，嚴格按連續自然日計算早睡連擊（缺卡自動中斷並納入近 7 天/累計缺卡統計）；支援在月曆詳情中對缺卡日進行**誠實補錄**（已自動結算的真實紀錄不可竄改）。
+- **誠實睡眠帳本、漏打卡補錄與次日單向誠實降級**：
+  - 自動補齊未開啟軟體的空白日期為 **「未打卡（缺卡）」**，嚴格按連續自然日計算早睡連擊；支援對缺卡日進行**誠實補錄**，並支援將系統判定的早睡單向**如實降級為熬夜**並填寫備註（保留系統原判、禁止將熬夜洗白）。
+- **每日日記與雙語介面切換（简体中文 / English）**：整合碎片靈感與每日日記（`journals/YYYY-MM-DD.md` 同步與合併匯出），支援即時切換中/英文介面及 UCLA 雙語正念引導音訊。
 - **預設折疊的 1:1 演練與浮窗預覽**：主頁底部預設收起保持介面極簡，展開即可一鍵體驗夜間全流程與白天休整浮窗（不污染真實帳本）。
 
 ---
@@ -130,7 +131,7 @@ npm run package:win
 ```
 
 ### 自動發布 GitHub Release
-推送符合 `v*` 格式的 Tag（例如 `git tag v1.2.0 && git push origin v1.2.0`），GitHub Actions 會自動於 `windows-latest` 編譯測試並發布可攜版 `.exe` 與綠色版 `.zip` 至 Releases；亦可於儲存庫 Actions 頁面的 `Release Windows` 工作流中手動觸發。
+推送符合 `v*` 格式的 Tag（例如 `git tag v1.2.1 && git push origin v1.2.1`），GitHub Actions 會自動於 `windows-latest` 編譯測試並發布可攜版 `.exe` 與綠色版 `.zip` 至 Releases；亦可於儲存庫 Actions 頁面的 `Release Windows` 工作流中手動觸發。
 
 ---
 

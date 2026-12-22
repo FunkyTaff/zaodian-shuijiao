@@ -1,4 +1,5 @@
 import type {
+  AppLanguage,
   AppSettings,
   BreathingPattern,
   BreathingPresetId,
@@ -15,8 +16,16 @@ export const COOLING_AUDIO_TRACKS: Record<CoolingAudioTrackId, CoolingAudioTrack
     badge: '真人语音 5分33秒 + 钢琴铺底',
     description: 'UCLA 正念中心官方普通话呼吸引导（5 分 33 秒），轻柔钢琴全程铺底，冷静期会自动等整段完整放完再静音',
     fileName: 'mandarin-breathing.mp3',
+    fileNameByLang: {
+      'zh-CN': 'mandarin-breathing.mp3',
+      'en-US': 'english-breathing.mp3',
+    },
     loop: false,
     durationSec: 333,
+    durationSecByLang: {
+      'zh-CN': 333,
+      'en-US': 331,
+    },
   },
   mandarin_bodyscan: {
     id: 'mandarin_bodyscan',
@@ -24,8 +33,16 @@ export const COOLING_AUDIO_TRACKS: Record<CoolingAudioTrackId, CoolingAudioTrack
     badge: '真人语音 4分09秒 + 钢琴铺底',
     description: '温和引导从头到脚依次放松眉心、肩颈与四肢（4 分 09 秒），轻柔钢琴铺底并完整放完再静音',
     fileName: 'mandarin-bodyscan.mp3',
+    fileNameByLang: {
+      'zh-CN': 'mandarin-bodyscan.mp3',
+      'en-US': 'english-bodyscan.mp3',
+    },
     loop: false,
     durationSec: 249,
+    durationSecByLang: {
+      'zh-CN': 249,
+      'en-US': 164,
+    },
   },
   piano_gymnopedie: {
     id: 'piano_gymnopedie',
@@ -96,6 +113,7 @@ export const DEFAULT_DAYTIME_SETTINGS: DaytimeBreakSettings = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'zh-CN',
   weekdayBedtime: { hour: 23, minute: 30 },
   weekendBedtime: { hour: 0, minute: 0 },
   bufferMinutes: 60,
@@ -215,4 +233,65 @@ export function createDefaultQuestions(now = Date.now()): QuestionItem[] {
     createdAt: now - (seeds.length - idx) * 1000,
     source: 'default',
   }));
+}
+
+export const DEFAULT_QUESTIONS_EN: Record<string, string> = {
+  'q-default-1':
+    'Does what you feel compelled to do right now truly depend on tonight? What real loss happens if you do it tomorrow with a clear mind?',
+  'q-default-2':
+    'Think back to the last time consecutive late nights made you sick and exhausted. Are these extra 15 minutes worth paying for with next week’s health?',
+  'q-default-3':
+    'Are you genuinely finishing a clear wrap-up task, or just hooked by instant AI feedback wanting "one more run"? Be honest with yourself.',
+  'q-default-4':
+    'When you wake up well-rested tomorrow, how likely is it that you will end up rewriting tonight’s tired late-night changes anyway?',
+  'q-default-5':
+    'Why can’t the idea in your head go straight into the Inspiration Box so you can unpack it fresh tomorrow morning?',
+  'q-default-6':
+    'If you make an exception tonight, you will likely use the same excuse tomorrow. How will you stop this from becoming a late-night streak?',
+  'q-default-7':
+    'AI compute never gets tired, but your taste and judgment define the ceiling of your work. What percentage of your real judgment is left right now?',
+  'q-default-8':
+    'Write down the ONE wrap-up action you allow yourself if you unlock now—are there any hidden rabbit holes attached to it?',
+  'q-default-9':
+    'Why did your clear-headed daytime self install this lock in the first place? Whose side are you arguing for right now?',
+  'q-default-10':
+    'If you need a sharp mind at 9 AM tomorrow for what matters most, what concrete damage will staying up right now cause?',
+  'q-default-11':
+    'Are your eyes dry, shoulders tense, or heart rate elevated right now? Describe the physical signals your body is sending.',
+  'q-default-12':
+    'Save the most exciting idea as tomorrow’s opener and treat sleep as the fast-forward button to tomorrow—what is stopping you right now?',
+  'q-default-13':
+    'Great Sleep Theory reminder: AI grinds, humans sleep. The few lines of code or workflow you stay up fighting tonight might take a stronger model 3 seconds in two months—worth trading your health for?',
+  'q-default-14':
+    'Are you creating something truly irreplaceable right now, or paying for AI anxiety with your body? Save a healthier you for stronger models—can you call it a night?',
+  'q-default-15':
+    'Can this task wait as "Tech Credit" for a well-rested you and tomorrow’s AI? If not, write down exactly why it must happen tonight.',
+};
+
+export function resolveCoolingTrackFileName(
+  trackId: CoolingAudioTrackId,
+  language: AppLanguage = 'zh-CN',
+): string | undefined {
+  const meta = COOLING_AUDIO_TRACKS[trackId];
+  if (!meta) return undefined;
+  return meta.fileNameByLang?.[language] ?? meta.fileName;
+}
+
+export function resolveCoolingTrackDurationSec(
+  trackId: CoolingAudioTrackId,
+  language: AppLanguage = 'zh-CN',
+): number | undefined {
+  const meta = COOLING_AUDIO_TRACKS[trackId];
+  if (!meta) return undefined;
+  return meta.durationSecByLang?.[language] ?? meta.durationSec;
+}
+
+export function resolveQuestionText(
+  question: Pick<QuestionItem, 'id' | 'text'>,
+  lang: AppLanguage = 'zh-CN',
+): string {
+  if (lang === 'en-US' && DEFAULT_QUESTIONS_EN[question.id]) {
+    return DEFAULT_QUESTIONS_EN[question.id];
+  }
+  return question.text;
 }

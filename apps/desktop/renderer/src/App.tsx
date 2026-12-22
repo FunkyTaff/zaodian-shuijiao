@@ -13,6 +13,7 @@ import {
   DaytimeRestSecondaryView,
   DaytimeRestView,
 } from './views/DaytimeOverlays.js';
+import { I18nProvider } from './i18n.js';
 
 function getViewMode(): WindowViewMode {
   const params = new URLSearchParams(window.location.search);
@@ -52,6 +53,13 @@ export const App: React.FC = () => {
     };
   }, [viewMode]);
 
+  const language = state?.settings.language ?? 'zh-CN';
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    document.title = language === 'en-US' ? 'Zaodian · Sleep Early' : '早点睡觉';
+  }, [language]);
+
   if (viewMode === 'warm-tint') {
     return <WarmTintView />;
   }
@@ -59,30 +67,34 @@ export const App: React.FC = () => {
   if (!state) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#0b0d12] text-xs text-slate-500">
-        正在加载早点睡觉…
+        Loading…
       </div>
     );
   }
 
-  switch (viewMode) {
-    case 'warn-30m':
-      return <Warn30mView state={state} />;
-    case 'warn-10m':
-      return <Warn10mView state={state} />;
-    case 'warn-5m':
-      return <Warn5mView state={state} />;
-    case 'daytime-prompt':
-      return <DaytimePromptView state={state} />;
-    case 'daytime-rest':
-      return <DaytimeRestView state={state} />;
-    case 'daytime-rest-secondary':
-      return <DaytimeRestSecondaryView state={state} />;
-    case 'lock-secondary':
-      return <SecondaryLockView state={state} />;
-    case 'lock-primary':
-      return <PrimaryLockView state={state} />;
-    case 'main':
-    default:
-      return <MainPanelView state={state} startWithCover />;
-  }
+  const renderView = () => {
+    switch (viewMode) {
+      case 'warn-30m':
+        return <Warn30mView state={state} />;
+      case 'warn-10m':
+        return <Warn10mView state={state} />;
+      case 'warn-5m':
+        return <Warn5mView state={state} />;
+      case 'daytime-prompt':
+        return <DaytimePromptView state={state} />;
+      case 'daytime-rest':
+        return <DaytimeRestView state={state} />;
+      case 'daytime-rest-secondary':
+        return <DaytimeRestSecondaryView state={state} />;
+      case 'lock-secondary':
+        return <SecondaryLockView state={state} />;
+      case 'lock-primary':
+        return <PrimaryLockView state={state} />;
+      case 'main':
+      default:
+        return <MainPanelView state={state} startWithCover />;
+    }
+  };
+
+  return <I18nProvider language={language}>{renderView()}</I18nProvider>;
 };

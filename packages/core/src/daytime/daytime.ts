@@ -176,9 +176,11 @@ export function tickDaytimeBreak(
     statsChanged = true;
   }
 
+  const isNightActive = nightPhase !== 'IDLE' && nightPhase !== 'MORNING_SETTLEMENT';
+
   // 2. 正在休整倒计时（包括演练预览）
   if (state.phase === 'RESTING') {
-    if (nightPhase !== 'IDLE' && !state.isSimulation) {
+    if (isNightActive && !state.isSimulation) {
       return {
         state: {
           ...state,
@@ -247,8 +249,8 @@ export function tickDaytimeBreak(
     return { state, restJustCompleted, naturalResetTriggered, statsChanged };
   }
 
-  // 4. 夜间流程优先：只要进入 WARN_30M 及之后阶段，白天提醒自动静默退场
-  if (nightPhase !== 'IDLE') {
+  // 4. 夜间流程优先：只要进入 WARN_30M 及之后阶段，白天提醒自动静默退场（次日 MORNING_SETTLEMENT 属于白天，不阻塞白天休整）
+  if (isNightActive) {
     if (state.phase !== 'PAUSED_NIGHT') {
       state = {
         ...state,

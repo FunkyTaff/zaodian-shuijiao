@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { app, dialog, powerMonitor, powerSaveBlocker, shell } from 'electron';
 import {
+  JOURNAL_MOOD_LABELS,
   LocalQuestionBankProvider,
   adjustCoolingForTrackSwitch,
+  adjustSleepDayRecord,
   applyManualBackfillRecord,
   attachVolumeSnapshot,
   backfillMissedNights,
@@ -23,7 +26,9 @@ import {
   expandDaytimePrompt,
   extractDaytimeRuntimeSnapshot,
   formatDateKey,
+  formatInspirationMarkdownEntry,
   generateEmergencyCode,
+  getNightKeyForTimestamp,
   getSnoozeTierPolicy,
   isLockscreenPhase,
   isScheduledSleepDue,
@@ -36,6 +41,8 @@ import {
   scheduleDelayedSleep,
   setDaytimeDndUntil,
   settleNightSession,
+  shiftDateKey,
+  skipCoolingToReady,
   skipCoolingUnload,
   skipDaytimePrompt,
   snoozeDaytimePrompt,
@@ -48,12 +55,15 @@ import {
   type DaytimeBreakState,
   type InspirationNote,
   type InterrogationAnswer,
+  type JournalEntry,
+  type JournalMood,
   type NightPhase,
   type NightSession,
   type PersistedAppData,
   type PowerActionType,
   type QuestionItem,
   type SleepDayRecord,
+  type SleepRecordAdjustmentPayload,
   type SystemVolumeState,
 } from '@zaodian/core';
 import type {
@@ -77,6 +87,7 @@ export class DesktopAppController {
   private emergencyCode: string = generateEmergencyCode();
   private lastSettledRecord: SleepDayRecord | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
+  private delayedMuteTimer: NodeJS.Timeout | null = null;
   private powerSaveBlockerId: number | null = null;
   private readonly gatekeeper = new LocalQuestionBankProvider();
 
@@ -109,6 +120,7 @@ export class DesktopAppController {
       this.data.settings.daytime,
     );
     await this.reconcileStartupSession(now);
+    await this.reconcileInspirationNightKeys();
     await this.syncMissedNights(now);
 
     // Apply login item setting
@@ -123,7 +135,11 @@ export class DesktopAppController {
     });
 
     this.tray.init(this.buildState());
-    this.windows.createOrShowMainWindow();
+    // 开机静默自启（--autostart）时默认驻留托盘不打扰用户
+    const isSilentAutoStart = process.argv.includes('--autostart');
+    if (!isSilentAutoStart) {
+      this.windows.createOrShowMainWindow();
+    }
     this.syncSideEffectsForCurrentPhase();
 
     this.tickTimer = setInterval(() => {
@@ -176,11 +192,51 @@ export class DesktopAppController {
       }
     }
 
+    if (existing && !existing.isSimulation && existing.phase === 'MORNING_SETTLEMENT') {
+      // 上一晚已结算：重启时恢复为今日新会话，若恰好是昨晚刚结算则保留顶栏展示但不阻塞今日排程
+      const todayKey = getNightKeyForTimestamp(now);
+      const yesterdayKey = shiftDateKey(todayKey, -1);
+      if (existing.nightKey === yesterdayKey && this.data.records[existing.nightKey]) {
+        this.lastSettledRecord = this.data.records[existing.nightKey];
+      }
+      this.repo.clearActiveSessionLock();
+      this.data.activeSession = createFreshSession(this.data.settings, now);
+      await this.repo.save(this.data);
+      return;
+    }
+
     if (!this.data.activeSession || this.data.activeSession.isSimulation) {
       this.repo.clearActiveSessionLock();
       this.data.activeSession = createFreshSession(this.data.settings, now);
       await this.repo.save(this.data);
     }
+  }
+
+  /**
+   * 校验灵感归属日期：确保每条灵感的 nightKey 与其真实创建时间一致（修复旧版本因会话停留在历史结算态导致的错归档）
+   */
+  private async reconcileInspirationNightKeys(): Promise<void> {
+    const affectedNights = new Set<string>();
+    let changed = false;
+
+    for (const note of this.data.inspirations) {
+      if (!Number.isFinite(note.createdAt)) continue;
+      const expectedKey = getNightKeyForTimestamp(note.createdAt);
+      if (note.nightKey !== expectedKey) {
+        affectedNights.add(note.nightKey);
+        affectedNights.add(expectedKey);
+        note.nightKey = expectedKey;
+        changed = true;
+      }
+    }
+
+    if (!changed) return;
+
+    for (const nightKey of affectedNights) {
+      const notesForNight = this.data.inspirations.filter((n) => n.nightKey === nightKey);
+      this.repo.rewriteInspirationMarkdown(nightKey, notesForNight);
+    }
+    await this.repo.save(this.data);
   }
 
   private getSession(): NightSession {
@@ -217,6 +273,7 @@ export class DesktopAppController {
       stats,
       questions: this.data.questions,
       inspirations: this.data.inspirations,
+      journals: this.data.journals ?? {},
       records: this.data.records,
       daytime: this.daytimeState,
       daytimeSummary,
@@ -227,6 +284,7 @@ export class DesktopAppController {
       emergencyCode: this.emergencyCode,
       lastSettledRecord: this.lastSettledRecord,
       inspirationsDir: this.repo.inspirationsDir,
+      journalsDir: this.repo.journalsDir,
     };
   }
 
@@ -344,6 +402,12 @@ export class DesktopAppController {
       }
     }
 
+    // Cancel any pending delayed mute when entering COOLING or leaving sleep phases
+    if (this.delayedMuteTimer) {
+      clearTimeout(this.delayedMuteTimer);
+      this.delayedMuteTimer = null;
+    }
+
     // Cooling completed OR entering sleep monitoring: auto-mute system volume for uninterrupted sleep
     if (
       (next === 'LOCKED_READY' && prev === 'COOLING') ||
@@ -351,7 +415,15 @@ export class DesktopAppController {
     ) {
       const sleepAudio = planAudioOnSleepReady(this.data.settings.audio);
       if (sleepAudio.type === 'MUTE_SYSTEM') {
-        await this.nativeBridge.setMuted(true);
+        // Delay hardware mute by 1.8s when transitioning out of COOLING so renderer's gentle piano fade-out finishes naturally without an abrupt cut
+        const delayMs = prev === 'COOLING' ? 1800 : 300;
+        this.delayedMuteTimer = setTimeout(() => {
+          this.delayedMuteTimer = null;
+          const curPhase = this.getSession().phase;
+          if (curPhase === 'LOCKED_READY' || curPhase === 'SLEEP_MONITORING') {
+            void this.nativeBridge.setMuted(true);
+          }
+        }, delayMs);
       }
     }
 
@@ -462,9 +534,13 @@ export class DesktopAppController {
   private syncLoginItemSetting(): void {
     try {
       if (app.isPackaged) {
+        // 便携版 exe 运行时 process.execPath 在临时目录，优先使用 PORTABLE_EXECUTABLE_FILE 确保重启后路径有效
+        const targetPath = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
         app.setLoginItemSettings({
           openAtLogin: this.data.settings.lockStrength.launchAtLogin,
           openAsHidden: true,
+          path: targetPath,
+          args: ['--autostart'],
         });
       }
     } catch {
@@ -498,6 +574,7 @@ export class DesktopAppController {
   async updateSettings(patch: Partial<DesktopSettings>): Promise<DesktopAppState> {
     const prevTrack = this.data.settings.audio.coolingAudioTrack;
     const prevAudioEnabled = this.data.settings.audio.enableBreathingAudio;
+    const prevLanguage = this.data.settings.language ?? 'zh-CN';
 
     this.data.settings = {
       ...this.data.settings,
@@ -520,10 +597,11 @@ export class DesktopAppController {
       },
     };
 
-    // Safely adjust cooling target end when switching audio track mid-cooling
+    // Safely adjust cooling target end when switching audio track or language mid-cooling
     const trackChanged =
       this.data.settings.audio.coolingAudioTrack !== prevTrack ||
-      this.data.settings.audio.enableBreathingAudio !== prevAudioEnabled;
+      this.data.settings.audio.enableBreathingAudio !== prevAudioEnabled ||
+      (this.data.settings.language ?? 'zh-CN') !== prevLanguage;
     if (trackChanged && this.getSession().phase === 'COOLING') {
       this.data.activeSession = adjustCoolingForTrackSwitch(
         this.getSession(),
@@ -649,6 +727,18 @@ export class DesktopAppController {
       Date.now(),
       this.data.settings,
     );
+    await this.repo.save(this.data);
+    this.emitState();
+    return this.buildState();
+  }
+
+  async skipCoolingToReadyAction(): Promise<DesktopAppState> {
+    const current = this.getSession();
+    if (current.phase !== 'COOLING') {
+      return this.buildState();
+    }
+    this.data.activeSession = skipCoolingToReady(current);
+    await this.handlePhaseTransition('COOLING', 'LOCKED_READY');
     await this.repo.save(this.data);
     this.emitState();
     return this.buildState();
@@ -886,10 +976,10 @@ export class DesktopAppController {
       return { ok: false, reason: '请输入灵感内容' };
     }
     const now = Date.now();
-    const session = this.getSession();
+    const nightKey = getNightKeyForTimestamp(now);
     const note: InspirationNote = {
       id: `insp-${now}-${crypto.randomBytes(2).toString('hex')}`,
-      nightKey: session.nightKey,
+      nightKey,
       createdAt: now,
       source,
       content: trimmed,
@@ -902,8 +992,125 @@ export class DesktopAppController {
     return { ok: true };
   }
 
+  async deleteInspiration(id: string): Promise<ActionResult> {
+    const target = this.data.inspirations.find((n) => n.id === id);
+    if (!target) {
+      return { ok: false, reason: '未找到该条灵感' };
+    }
+    this.data.inspirations = this.data.inspirations.filter((n) => n.id !== id);
+    const sameNight = this.data.inspirations.filter(
+      (n) => n.nightKey === target.nightKey,
+    );
+    this.repo.rewriteInspirationMarkdown(target.nightKey, sameNight);
+    await this.repo.save(this.data);
+    this.emitState();
+    return { ok: true };
+  }
+
+  async exportInspirationsMarkdown(): Promise<ActionResult & { filePath?: string }> {
+    const journals = this.data.journals ?? {};
+    const journalKeys = Object.keys(journals);
+    if (this.data.inspirations.length === 0 && journalKeys.length === 0) {
+      return { ok: false, reason: '灵感与日记暂无可导出的内容' };
+    }
+    const todayStr = formatDateKey(new Date());
+    const result = await dialog.showSaveDialog({
+      title: '导出灵感与日记为 Markdown',
+      defaultPath: `早点睡觉-灵感与日记汇总-${todayStr}.md`,
+      filters: [{ name: 'Markdown 文件', extensions: ['md'] }],
+    });
+    if (result.canceled || !result.filePath) {
+      return { ok: false, reason: '已取消导出' };
+    }
+
+    const groupedInsp = new Map<string, InspirationNote[]>();
+    const allDateSet = new Set<string>(journalKeys);
+    for (const note of this.data.inspirations) {
+      allDateSet.add(note.nightKey);
+      const list = groupedInsp.get(note.nightKey) ?? [];
+      list.push(note);
+      groupedInsp.set(note.nightKey, list);
+    }
+
+    const sortedDates = Array.from(allDateSet).sort((a, b) => b.localeCompare(a));
+    const sections = sortedDates.map((dateKey) => {
+      const blocks: string[] = [`## ${dateKey}`];
+      const journal = journals[dateKey];
+      if (journal && journal.content.trim()) {
+        const moodTag = journal.mood ? `（状态：${JOURNAL_MOOD_LABELS[journal.mood]}）` : '';
+        blocks.push(`### 每日日记${moodTag}\n\n${journal.content.replace(/\r\n/g, '\n').trim()}`);
+      }
+      const inspList = groupedInsp.get(dateKey);
+      if (inspList && inspList.length > 0) {
+        const entries = [...inspList]
+          .sort((a, b) => a.createdAt - b.createdAt)
+          .map((n) => formatInspirationMarkdownEntry(n))
+          .join('');
+        blocks.push(`### 灵感投递\n\n${entries.trimEnd()}`);
+      }
+      return `${blocks.join('\n\n')}\n`;
+    });
+
+    const content = `# 早点睡觉 · 灵感与日记汇总\n\n导出时间：${todayStr} · 共 ${journalKeys.length} 篇日记，${this.data.inspirations.length} 条灵感\n\n${sections.join('\n')}`;
+    try {
+      fs.writeFileSync(result.filePath, content, 'utf-8');
+      return { ok: true, filePath: result.filePath };
+    } catch (err) {
+      return {
+        ok: false,
+        reason: `导出失败：${err instanceof Error ? err.message : String(err)}`,
+      };
+    }
+  }
+
   async openInspirationsFolder(): Promise<void> {
     await shell.openPath(this.repo.inspirationsDir);
+  }
+
+  async saveJournalAction(
+    dayKey: string,
+    content: string,
+    mood?: JournalMood | null,
+  ): Promise<ActionResult> {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
+      return { ok: false, reason: '无效的日期格式' };
+    }
+    const trimmed = content.trim();
+    if (!trimmed) {
+      return { ok: false, reason: '日记内容不能为空（如需移除请点击删除）' };
+    }
+    const now = Date.now();
+    if (!this.data.journals) {
+      this.data.journals = {};
+    }
+    const existing = this.data.journals[dayKey];
+    const entry: JournalEntry = {
+      dayKey,
+      content: content.replace(/\r\n/g, '\n').trimEnd(),
+      mood: mood ?? undefined,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+    this.data.journals[dayKey] = entry;
+    this.repo.writeJournalMarkdown(entry);
+    await this.repo.save(this.data);
+    this.emitState();
+    return { ok: true };
+  }
+
+  async deleteJournalAction(dayKey: string): Promise<ActionResult> {
+    if (!this.data.journals?.[dayKey]) {
+      return { ok: false, reason: '该日期暂无日记' };
+    }
+    delete this.data.journals[dayKey];
+    this.repo.deleteJournalMarkdown(dayKey);
+    await this.repo.save(this.data);
+    this.emitState();
+    return { ok: true };
+  }
+
+  async openJournalsFolder(): Promise<void> {
+    await shell.openPath(this.repo.journalsDir);
   }
 
   async addQuestion(
@@ -1072,10 +1279,53 @@ export class DesktopAppController {
       return { ok: false, reason: res.reason };
     }
     this.data.records = res.records;
+    if (this.lastSettledRecord?.nightKey === nightKey) {
+      this.lastSettledRecord = res.records[nightKey];
+    }
     await this.saveAndLog('SLEEP_RECORD_SETTLED', {
       nightKey,
       tier,
       manualBackfill: tier !== 'missed',
+    });
+    this.emitState();
+    return { ok: true };
+  }
+
+  async adjustNightRecordAction(
+    nightKey: string,
+    payload: SleepRecordAdjustmentPayload,
+  ): Promise<ActionResult> {
+    const curSession = this.getSession();
+    // 演练模式下的早安结算横幅修正仅在内存中演示，不污染正式睡眠账本
+    if (curSession.isSimulation && this.lastSettledRecord?.nightKey === nightKey) {
+      const simMap = { [nightKey]: this.lastSettledRecord };
+      const res = adjustSleepDayRecord(simMap, nightKey, payload, this.data.settings);
+      if (!res.ok) {
+        return { ok: false, reason: res.reason };
+      }
+      this.lastSettledRecord = res.record;
+      this.emitState();
+      return { ok: true };
+    }
+
+    const res = adjustSleepDayRecord(
+      this.data.records,
+      nightKey,
+      payload,
+      this.data.settings,
+    );
+    if (!res.ok) {
+      return { ok: false, reason: res.reason };
+    }
+    this.data.records = res.records;
+    if (this.lastSettledRecord?.nightKey === nightKey) {
+      this.lastSettledRecord = res.record;
+    }
+    await this.saveAndLog('SLEEP_RECORD_SETTLED', {
+      nightKey,
+      tier: res.record.settlementTier,
+      manualAdjusted: Boolean(res.record.manualAdjusted),
+      manualBackfill: Boolean(res.record.manualBackfill),
     });
     this.emitState();
     return { ok: true };
@@ -1207,6 +1457,10 @@ export class DesktopAppController {
     if (this.tickTimer) {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
+    }
+    if (this.delayedMuteTimer) {
+      clearTimeout(this.delayedMuteTimer);
+      this.delayedMuteTimer = null;
     }
     if (this.powerSaveBlockerId !== null) {
       if (powerSaveBlocker.isStarted(this.powerSaveBlockerId)) {

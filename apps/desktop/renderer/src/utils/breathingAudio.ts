@@ -1,5 +1,7 @@
 import {
   COOLING_AUDIO_TRACKS,
+  resolveCoolingTrackFileName,
+  type AppLanguage,
   type AudioAutomationSettings,
   type CoolingAudioTrackId,
 } from '@zaodian/core';
@@ -9,6 +11,7 @@ const PIANO_BED_SRC = './audio/piano-gymnopedie.ogg';
 export function resolveCoolingAudioSrc(
   trackId: CoolingAudioTrackId,
   audioSettings: AudioAutomationSettings,
+  language: AppLanguage = 'zh-CN',
 ): { src: string | null; loop: boolean; withPianoBed: boolean } {
   if (trackId === 'synth_chime') {
     return { src: null, loop: false, withPianoBed: false };
@@ -24,11 +27,12 @@ export function resolveCoolingAudioSrc(
     };
   }
   const meta = COOLING_AUDIO_TRACKS[trackId];
-  if (!meta?.fileName) return { src: null, loop: false, withPianoBed: false };
+  const fileName = resolveCoolingTrackFileName(trackId, language);
+  if (!meta || !fileName) return { src: null, loop: false, withPianoBed: false };
   const isVoiceGuide =
     trackId === 'mandarin_breathing' || trackId === 'mandarin_bodyscan';
   return {
-    src: `./audio/${meta.fileName}`,
+    src: `./audio/${fileName}`,
     loop: meta.loop,
     withPianoBed: isVoiceGuide,
   };
@@ -53,6 +57,7 @@ export class BreathingAudioEngine {
   private bedEl: HTMLAudioElement | null = null;
   private bedFadeTimer: number | null = null;
   private playToken = 0;
+  private fadingOut = false;
 
   private previewTrackId: CoolingAudioTrackId | null = null;
   private previewListeners = new Set<(trackId: CoolingAudioTrackId | null) => void>();
@@ -105,6 +110,7 @@ export class BreathingAudioEngine {
     }
 
     const started = Date.now();
+    const isFadingDown = targetVol < startVol;
     const timer = window.setInterval(() => {
       const activeRef = isBed ? this.bedEl : this.audioEl;
       if (!activeRef || activeRef !== el) {
@@ -112,14 +118,16 @@ export class BreathingAudioEngine {
         return;
       }
       const t = Math.min(1, (Date.now() - started) / durationMs);
-      el.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * t));
+      // 淡出采用人耳更自然的缓出平方曲线，避免线性淡出最后 0.3 秒“掉崖”戛然而止
+      const eased = isFadingDown ? 1 - (1 - t) * (1 - t) : t * t;
+      el.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * eased));
       if (t >= 1) {
         window.clearInterval(timer);
         if (isBed) this.bedFadeTimer = null;
         else this.fadeTimer = null;
         onDone?.();
       }
-    }, 35);
+    }, 30);
 
     if (isBed) this.bedFadeTimer = timer;
     else this.fadeTimer = timer;
@@ -160,6 +168,7 @@ export class BreathingAudioEngine {
     }
 
     this.stopTrackImmediate();
+    this.fadingOut = false;
     const token = ++this.playToken;
 
     const el = new Audio(src);
@@ -190,6 +199,8 @@ export class BreathingAudioEngine {
     el.addEventListener('ended', () => {
       if (this.playToken !== token) return;
       if (!el.loop) {
+        // 若已经进入冷静期尾声慢淡出，绝不再把背景钢琴拉高
+        if (this.fadingOut) return;
         // Voice guidance finished: smoothly swell background piano so it NEVER abruptly cuts to silence!
         if (this.bedEl) {
           this.fadeElementTo(this.bedEl, 0.88, 2200, true);
@@ -221,18 +232,32 @@ export class BreathingAudioEngine {
       });
   }
 
-  stopTrack(fadeOutMs = 700): void {
+  isFadingOut(): boolean {
+    return this.fadingOut;
+  }
+
+  stopTrack(fadeOutMs = 700, options?: { preserveActiveFade?: boolean }): void {
     this.previewTrackId = null;
     this.notifyPreviewListeners();
 
     const el = this.audioEl;
     const bed = this.bedEl;
-    if (!el && !bed) return;
+    if (!el && !bed) {
+      this.fadingOut = false;
+      return;
+    }
+
+    // 若已经在进行更长、更柔和的尾声淡出，不被短淡出打断
+    if (options?.preserveActiveFade && this.fadingOut) {
+      return;
+    }
 
     if (fadeOutMs <= 0) {
       this.stopTrackImmediate();
       return;
     }
+
+    this.fadingOut = true;
 
     if (el) {
       this.fadeElementTo(el, 0, fadeOutMs, false, () => {
@@ -246,6 +271,7 @@ export class BreathingAudioEngine {
           }
           this.audioEl = null;
           this.activeSrc = null;
+          if (!this.bedEl) this.fadingOut = false;
         }
       });
     }
@@ -261,6 +287,7 @@ export class BreathingAudioEngine {
             // ignore
           }
           this.bedEl = null;
+          if (!this.audioEl) this.fadingOut = false;
         }
       });
     }
@@ -268,6 +295,7 @@ export class BreathingAudioEngine {
 
   private stopTrackImmediate(): void {
     this.playToken++;
+    this.fadingOut = false;
     this.clearFade();
     this.clearBedFade();
     if (this.audioEl) {
@@ -299,6 +327,7 @@ export class BreathingAudioEngine {
   togglePreview(
     trackId: CoolingAudioTrackId,
     audioSettings: AudioAutomationSettings,
+    language: AppLanguage = 'zh-CN',
   ): void {
     if (this.previewTrackId === trackId) {
       this.stopTrack(250);
@@ -314,7 +343,11 @@ export class BreathingAudioEngine {
       return;
     }
 
-    const { src, loop, withPianoBed } = resolveCoolingAudioSrc(trackId, audioSettings);
+    const { src, loop, withPianoBed } = resolveCoolingAudioSrc(
+      trackId,
+      audioSettings,
+      language,
+    );
     if (!src) {
       this.previewTrackId = null;
       this.notifyPreviewListeners();
@@ -470,12 +503,13 @@ export class BreathingAudioEngine {
   /**
    * 开关柔和低频棕噪音（类似夜晚细雨/低风）
    */
-  setAmbientNoise(enabled: boolean): void {
+  setAmbientNoise(enabled: boolean, fadeOutMs = 900): void {
     if (!enabled) {
       if (this.noiseGain && this.ctx) {
         const now = this.ctx.currentTime;
+        const tc = Math.max(0.15, fadeOutMs / 3000);
         this.noiseGain.gain.cancelScheduledValues(now);
-        this.noiseGain.gain.setTargetAtTime(0.0001, now, 0.2);
+        this.noiseGain.gain.setTargetAtTime(0.0001, now, tc);
       }
       if (this.noiseNode) {
         const node = this.noiseNode;
@@ -486,7 +520,7 @@ export class BreathingAudioEngine {
           } catch {
             // ignore
           }
-        }, 450);
+        }, Math.max(450, fadeOutMs + 120));
         this.noiseNode = null;
       }
       return;

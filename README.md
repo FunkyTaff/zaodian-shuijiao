@@ -13,7 +13,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/Version-v1.2.1-73DACA?style=flat-square" alt="v1.2.1" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -54,8 +54,8 @@
   - 剩余 5 分钟：顶部居中常驻秒级倒数条，平滑收尾。
 - **全屏冷静期 + 完整引导音频 + 全程常驻灵感投递箱**：
   - **100% 全屏覆盖（支持多显示器）**：隐藏主/副屏 Windows 任务栏并启用平衡模式键钩（拦截 `Win`、`Alt+Tab`、`Alt+Esc`、`Ctrl+Esc`，始终放行物理音量键与 `Ctrl+Alt+Del`，内置管道 + 父进程看门狗确保永不卡死键盘）。
-  - **内置离线引导音频 & 钢琴铺底**：内置 UCLA 正念中心官方普通话《呼吸引导》（5 分 33 秒）与《身体扫描》（4 分 09 秒），全程叠加低音量萨蒂《吉诺佩蒂第一号》轻音乐铺底；自动适配长音频完整放完不掐断，并支持导入本地 `.mp3 / .ogg / .wav / .m4a / .flac`。
-  - **全程常驻灵感投递箱**：锁屏任意阶段左下角均可随时记录突发灵感，自动写入本地 `inspirations/YYYY-MM-DD.md`，不用掏出手机或解锁电脑。
+  - **内置中/英双语离线引导音频 & 钢琴铺底**：内置 UCLA 正念中心官方普通话（《呼吸引导》5 分 33 秒 / 《身体扫描》4 分 09 秒）与英语原声（Diana Winston *Breathing Meditation* 5 分 31 秒 / *Short Body Scan* 2 分 44 秒），随界面语言自动切换；全程叠加低音量萨蒂《吉诺佩蒂第一号》轻音乐铺底，自动适配长音频完整放完并平滑 6 秒慢淡出再切静音，支持导入本地 `.mp3 / .ogg / .wav / .m4a / .flac` 以及「已困跳过引导直接着陆」。
+  - **全程常驻灵感与每日日记**：锁屏任意阶段左下角均可随时记录突发灵感，自动写入本地 `inspirations/YYYY-MM-DD.md`；主面板支持「灵感流」与「每日日记（`journals/YYYY-MM-DD.md`，自动保存、状态标签、与睡眠账本日历互链并支持合并导出 Markdown）」。
 - **双向同步 Windows 系统音量 & 入睡自动静音**：
   - 锁屏右上角与主面板均可实时拖动同步 Windows 系统主音量。
   - 进入冷静期自动取消静音并调至柔和引导音量 → 冷静期结束自动静音防消息吵醒 → 次日唤醒结算自动恢复睡前音量。
@@ -69,8 +69,9 @@
   - **短/长休循环**：单一计时器避免频繁弹窗，默认每 30 分钟触发（2 轮 30 秒不打断心流短休远眺护眼/喝水 → 第 3 轮 5 分钟彻底放松长休起身拉伸）；待还长休时若主动短休不会跳过长休，叉掉弹窗如实记为未休而不推进轮次。
   - **温和低打扰 + 主动休整遮罩**：打字心流间隙先显小胶囊、停手后柔和展开非抢焦点卡片并附单音轻提示；点击进入多屏暗夜休整遮罩（主屏倒计时、副屏极简暗屏、长休支持一键锁定 Windows），随时按 `Esc` 零阻力退出，也可切换为右下角小窗倒数。
   - **真实连续用屏与饮水防起夜**：阅读/等 AI 不误暂停、离开键鼠 ≥5 分钟自动重置并跨重启续接、概览同屏展示「当前连续用屏」与「今日累计用屏」；支持每日饮水杯数打卡（睡前 90 分钟自动停催防起夜）、一键专注免打扰，进入晚间 `WARN_30M` 自动静默退场。
-- **诚实睡眠账本 & 漏打卡自动识别**：
-  - 自动补齐未打开软件的空白日期为 **「未打卡（缺卡）」**，严格按连续自然日计算早睡连击（缺卡自动中断并纳入近 7 天/累计缺卡统计）；支持在日历详情里对缺卡日进行**诚实补录**（已自动结算的真实记录不可篡改）。
+- **诚实睡眠账本、漏打卡补录与次日单向诚实降级**：
+  - 自动补齐未打开软件的空白日期为 **「未打卡（缺卡）」**，严格按连续自然日计算早睡连击（缺卡自动中断并纳入近 7 天/累计缺卡统计）；支持对缺卡日进行**诚实补录**，并支持对系统判定的早睡记录执行**单向诚实降级为熬夜**与备注（保留系统原判防洗白）。
+- **双语界面切换（简体中文 / English）**：主窗口顶栏、偏好设置与系统托盘均可一键实时切换中/英文界面与语音引导。
 - **默认折叠的 1:1 演练与浮窗预览**：主页底部默认收起保持界面极简，展开即可一键体验夜间全流程与白天休整浮窗（不污染真实账本）。
 
 ---
@@ -130,14 +131,14 @@ npm run package:win
 ```
 
 ### 自动发布 GitHub Release
-推送符合 `v*` 格式的 Tag（例如 `git tag v1.2.0 && git push origin v1.2.0`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
+推送符合 `v*` 格式的 Tag（例如 `git tag v1.2.1 && git push origin v1.2.1`），GitHub Actions 会自动在 `windows-latest` 上编译测试并发布便携版 `.exe` 与绿色版 `.zip` 到 Releases；也可在仓库 Actions 页面的 `Release Windows` 工作流中手动触发。
 
 ---
 
 ## 音频素材致谢
 
 - **Erik Satie – *Gymnopédie No. 1***：公共领域钢琴独奏录音（Robin Alciatore via Musopen / Wikimedia Commons）。
-- **中文呼吸引导 & 中文身体扫描放松**：来自 [UCLA Mindful (MARC)](https://www.uclahealth.org/uclamindful/guided-meditations) 公开免费正念引导音频（Mandarin Chinese）。
+- **中/英双语正念呼吸引导 & 身体扫描放松**：来自 [UCLA Mindful (MARC)](https://www.uclahealth.org/uclamindful/guided-meditations) 公开免费正念引导音频（Mandarin Chinese & English by Diana Winston）。
 
 ## License
 

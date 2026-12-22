@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Volume1, Volume2, VolumeX } from 'lucide-react';
 import type { SystemVolumeState } from '@zaodian/core';
+import { useI18n } from '../i18n.js';
 
 interface SystemVolumeControlProps {
   volume: SystemVolumeState;
@@ -13,6 +14,7 @@ export const SystemVolumeControl: React.FC<SystemVolumeControlProps> = ({
   compact = false,
   label,
 }) => {
+  const { pick } = useI18n();
   const [localPct, setLocalPct] = useState(volume.volumePercent);
   const draggingRef = useRef(false);
   const throttleRef = useRef<number | null>(null);
@@ -48,7 +50,7 @@ export const SystemVolumeControl: React.FC<SystemVolumeControlProps> = ({
         <button
           type="button"
           onClick={toggleMute}
-          title={volume.muted ? '取消系统静音' : '静音系统音量'}
+          title={volume.muted ? pick('取消系统静音', 'Unmute system audio') : pick('静音系统音量', 'Mute system audio')}
           className="flex items-center justify-center text-slate-300 transition hover:text-white"
         >
           <Icon className={`h-4 w-4 ${volume.muted ? 'text-rose-400' : 'text-[#7aa2f7]'}`} />
@@ -66,10 +68,10 @@ export const SystemVolumeControl: React.FC<SystemVolumeControlProps> = ({
           }}
           onChange={(e) => commitVolume(Number(e.target.value))}
           className="minimal-range w-24"
-          aria-label="系统音量"
+          aria-label={pick('系统音量', 'System volume')}
         />
         <span className="tabular-nums w-9 text-right text-xs text-slate-300">
-          {volume.muted ? '静音' : `${localPct}%`}
+          {volume.muted ? pick('静音', 'Mute') : `${localPct}%`}
         </span>
       </div>
     );
@@ -83,9 +85,9 @@ export const SystemVolumeControl: React.FC<SystemVolumeControlProps> = ({
           <span className="tabular-nums text-slate-300">
             {volume.supported
               ? volume.muted
-                ? '系统已静音'
-                : `Windows 系统音量 ${localPct}%`
-              : '未连接 Windows 音量服务'}
+                ? pick('系统已静音', 'System muted')
+                : pick(`Windows 系统音量 ${localPct}%`, `Windows Volume ${localPct}%`)
+              : pick('未连接 Windows 音量服务', 'Windows audio bridge unavailable')}
           </span>
         </div>
       )}
@@ -98,7 +100,7 @@ export const SystemVolumeControl: React.FC<SystemVolumeControlProps> = ({
               ? 'border-rose-400/30 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20'
               : 'border-white/10 bg-white/[0.04] text-[#7aa2f7] hover:bg-white/[0.08]'
           }`}
-          title={volume.muted ? '取消静音' : '一键静音'}
+          title={volume.muted ? pick('取消静音', 'Unmute') : pick('一键静音', 'Mute')}
         >
           <Icon className="h-4 w-4" />
         </button>
@@ -115,14 +117,14 @@ export const SystemVolumeControl: React.FC<SystemVolumeControlProps> = ({
           }}
           onChange={(e) => commitVolume(Number(e.target.value))}
           className="minimal-range flex-1"
-          aria-label="Windows 系统音量"
+          aria-label={pick('Windows 系统音量', 'Windows system volume')}
         />
         <button
           type="button"
           onClick={toggleMute}
           className="shrink-0 rounded-lg border border-white/10 px-2.5 py-1 text-xs text-slate-300 transition hover:border-white/20 hover:text-white"
         >
-          {volume.muted ? '恢复声音' : '一键静音'}
+          {volume.muted ? pick('恢复声音', 'Unmute') : pick('一键静音', 'Mute')}
         </button>
       </div>
     </div>

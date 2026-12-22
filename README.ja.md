@@ -13,7 +13,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/Version-v1.2.1-73DACA?style=flat-square" alt="v1.2.1" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -69,8 +69,9 @@
   - **短休憩／長休憩サイクル**：単一タイマーで通知疲れを防止。デフォルト 30 分ごとに発動（30 秒の短休憩を 2 回 → 3 回目は 5 分間の長休憩で立ち上がりストレッチ）。長休憩待ちの状態で短休憩を選んでも長休憩はスキップされず、通知を閉じた場合も正直に「未休憩」として記録します。
   - **フローに配慮した通知＆ダーク休憩オーバーレイ**：タイピング中は小さなカプセル表示にとどめ、手が止まったタイミングでフォーカスを奪わず展開。マルチモニターの暗夜休憩画面（長休憩ではワンクリックで Windows ロック可能、`Esc` で即終了）や右下ミニタイマーに切り替えられます。
   - **正確な画面連続使用計測＆夜間頻尿対策の水分リマインダー**：ドキュメント閲覧や AI 待機中に誤停止せず、5 分以上の離席で自動リセット。1 日の水分補給チェック（就寝 90 分前から自動停止）、ワンクリック集中モードを備え、夜の `WARN_30M` に入ると静かに退場します。
-- **ごまかしのない睡眠ログ＆未記録日の自動検出**：
-  - アプリを起動しなかった空白日を自動的に **「未記録（欠席）」** として補完し、連続早寝記録を厳密に計算。未記録日のみ後から正直に手動補完でき、自動精算済みの実績は改ざんできません。
+- **ごまかしのない睡眠ログ・未記録日補完・片方向「夜更かし」下方修正**：
+  - アプリを起動しなかった空白日を自動的に **「未記録（欠席）」** として補完し、連続早寝記録を厳密に計算。未記録日の手動補完に加え、自動判定された早寝を正直に「夜更かし」へ下方修正＋メモ記録できます（夜更かし実績の上方改ざんは不可）。
+- **毎日の日記＆バイリンガル UI（简体中文 / English）**：ひらめきメモと日記（`journals/YYYY-MM-DD.md` 同期・Markdown 一括エクスポート）を統合し、UI・トレイ・UCLA ガイド音声をリアルタイムで中英切替できます。
 - **折りたたみ式の 1:1 リハーサル＆オーバーレイ試用**：ホーム画面下部にすっきり格納されており、実際の睡眠ログを汚さずに夜間フルフローや日中オーバーレイをいつでも試せます。
 
 ---
@@ -130,7 +131,7 @@ npm run package:win
 ```
 
 ### GitHub Release の自動公開
-`v*` 形式のタグをプッシュすると（例：`git tag v1.2.0 && git push origin v1.2.0`）、GitHub Actions（`windows-latest`）が自動でビルド・テスト・パッケージングを行い、ポータブル版 `.exe` と `.zip` を GitHub Releases へ公開します。Actions タブの `Release Windows` から手動実行も可能です。
+`v*` 形式のタグをプッシュすると（例：`git tag v1.2.1 && git push origin v1.2.1`）、GitHub Actions（`windows-latest`）が自動でビルド・テスト・パッケージングを行い、ポータブル版 `.exe` と `.zip` を GitHub Releases へ公開します。Actions タブの `Release Windows` から手動実行も可能です。
 
 ---
 

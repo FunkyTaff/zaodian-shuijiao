@@ -1,5 +1,10 @@
 import { Menu, Tray, nativeImage } from 'electron';
-import { formatTimeOfDay, isLockscreenPhase, type NightPhase } from '@zaodian/core';
+import {
+  formatTimeOfDay,
+  isLockscreenPhase,
+  type AppLanguage,
+  type NightPhase,
+} from '@zaodian/core';
 import type { DesktopAppState } from '../shared/ipc.js';
 
 /**
@@ -34,7 +39,7 @@ function createCrescentTrayIcon(): Electron.NativeImage {
   return nativeImage.createFromBitmap(buf, { width: size, height: size });
 }
 
-const PHASE_LABELS: Record<NightPhase, string> = {
+const PHASE_LABELS_ZH: Record<NightPhase, string> = {
   IDLE: '白天正常模式',
   WARN_30M: '距离关电脑 ≤ 30 分钟',
   WARN_10M: '距离关电脑 ≤ 10 分钟（准备收尾）',
@@ -50,6 +55,22 @@ const PHASE_LABELS: Record<NightPhase, string> = {
   MORNING_SETTLEMENT: '次日睡眠结算待查看',
 };
 
+const PHASE_LABELS_EN: Record<NightPhase, string> = {
+  IDLE: 'Daytime Active',
+  WARN_30M: 'Shutdown in ≤ 30m',
+  WARN_10M: 'Shutdown in ≤ 10m (Wrap-up)',
+  WARN_5M: 'Shutdown in ≤ 5m (Final Countdown)',
+  COOLING: '5-Min Cooling Lock',
+  LOCKED_READY: 'Cooling Done · Goodnight Landing',
+  INTERROGATING: 'Sober Interrogation',
+  SNOOZE_CONFIG: 'Configuring Snooze',
+  SNOOZING: 'Snooze Countdown',
+  SNOOZE_WARN: 'Snooze Ending Soon',
+  SNOOZE_LOCKED: 'Snooze Ended · Re-locked',
+  SLEEP_MONITORING: 'Overnight Sleep Monitoring',
+  MORNING_SETTLEMENT: 'Morning Settlement Ready',
+};
+
 export interface TrayCallbacks {
   onShowMain: () => void;
   onSleepNow: () => void;
@@ -57,6 +78,7 @@ export interface TrayCallbacks {
   onStartDaytimeRest: (kind?: 'short' | 'long') => void;
   onAddWaterCup: () => void;
   onSetDaytimeDnd: (preset: number | 'today' | null) => void;
+  onSetLanguage: (lang: AppLanguage) => void;
   onQuit: () => void;
 }
 
@@ -79,30 +101,51 @@ export class AppTrayManager {
       hour: shutdownDate.getHours(),
       minute: shutdownDate.getMinutes(),
     });
-    const phaseLabel = PHASE_LABELS[state.session.phase];
+    const isEn = state.settings.language === 'en-US';
+    const pick = (zh: string, en: string) => (isEn ? en : zh);
+    const phaseLabel = isEn
+      ? PHASE_LABELS_EN[state.session.phase]
+      : PHASE_LABELS_ZH[state.session.phase];
     const locked = isLockscreenPhase(state.session.phase);
 
     const daytimeMinLeft = Math.max(0, Math.ceil(state.daytimeSummary.remainingWorkSec / 60));
-    const nextKindLabel = state.daytimeSummary.nextBreakKind === 'long' ? '长休' : '短休';
+    const nextKindLabel =
+      state.daytimeSummary.nextBreakKind === 'long'
+        ? pick('长休', 'Long Break')
+        : pick('短休', 'Short Break');
     const daytimeLine = !state.settings.daytime.enabled
-      ? '白天中场休整：已关闭'
+      ? pick('白天中场休整：已关闭', 'Daytime Breaks: Off')
       : state.daytime.phase === 'PAUSED_DND'
-        ? `白天免打扰中（剩余 ${state.daytimeSummary.dndRemainingMinutes ?? 0} 分钟）`
+        ? pick(
+            `白天免打扰中（剩余 ${state.daytimeSummary.dndRemainingMinutes ?? 0} 分钟）`,
+            `Daytime DND (${state.daytimeSummary.dndRemainingMinutes ?? 0}m left)`,
+          )
         : state.daytime.phase === 'RESTING'
-          ? `正在${state.daytime.currentBreakKind === 'long' ? '长休息' : '短休息'}中`
+          ? pick(
+              `正在${state.daytime.currentBreakKind === 'long' ? '长休息' : '短休息'}中`,
+              state.daytime.currentBreakKind === 'long' ? 'On Long Break' : 'On Short Break',
+            )
           : state.daytime.phase === 'PAUSED_NIGHT'
-            ? '白天提醒已退场（进入夜间模式）'
-            : `距下次${nextKindLabel}：约 ${daytimeMinLeft} 分钟 · 饮水 ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups} 杯`;
+            ? pick('白天提醒已退场（进入夜间模式）', 'Daytime Paused (Night Flow)')
+            : pick(
+                `距下次${nextKindLabel}：约 ${daytimeMinLeft} 分钟 · 饮水 ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups} 杯`,
+                `Next ${nextKindLabel}: ~${daytimeMinLeft}m · Water ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups}`,
+              );
 
-    this.tray.setToolTip(`早点睡觉 · 今晚 ${shutdownStr} 锁屏\n${phaseLabel}\n${daytimeLine}`);
+    this.tray.setToolTip(
+      pick(
+        `早点睡觉 · 今晚 ${shutdownStr} 锁屏\n${phaseLabel}\n${daytimeLine}`,
+        `Zaodian · Lock at ${shutdownStr}\n${phaseLabel}\n${daytimeLine}`,
+      ),
+    );
 
     const menuTemplate: Electron.MenuItemConstructorOptions[] = [
       {
-        label: `早点睡觉 · ${phaseLabel}`,
+        label: pick(`早点睡觉 · ${phaseLabel}`, `Zaodian · ${phaseLabel}`),
         enabled: false,
       },
       {
-        label: `今晚关电脑时间：${shutdownStr}`,
+        label: pick(`今晚关电脑时间：${shutdownStr}`, `Tonight PC Shutdown: ${shutdownStr}`),
         enabled: false,
       },
       {
@@ -111,41 +154,47 @@ export class AppTrayManager {
       },
       { type: 'separator' },
       {
-        label: '打开主面板',
+        label: pick('打开主面板', 'Open Dashboard'),
         click: () => this.callbacks.onShowMain(),
       },
       {
-        label: `立刻${nextKindLabel}（护眼 / 起身 / 喝水）`,
+        label: pick(
+          `立刻${nextKindLabel}（护眼 / 起身 / 喝水）`,
+          `Start ${nextKindLabel} (Eyes / Stretch / Water)`,
+        ),
         enabled: !locked && state.session.phase === 'IDLE',
         click: () => this.callbacks.onStartDaytimeRest(),
       },
       {
-        label: `喝了一杯水（今日 ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups} 杯）`,
+        label: pick(
+          `喝了一杯水（今日 ${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups} 杯）`,
+          `Log +1 Water Cup (${state.daytime.today.waterCups}/${state.settings.daytime.dailyWaterTargetCups})`,
+        ),
         click: () => this.callbacks.onAddWaterCup(),
       },
       {
-        label: '白天专注免打扰',
+        label: pick('白天专注免打扰', 'Daytime Focus DND'),
         enabled: !locked && state.settings.daytime.enabled,
         submenu: [
           {
-            label: '暂停提醒 30 分钟',
+            label: pick('暂停提醒 30 分钟', 'Pause 30m'),
             click: () => this.callbacks.onSetDaytimeDnd(30),
           },
           {
-            label: '暂停提醒 60 分钟',
+            label: pick('暂停提醒 60 分钟', 'Pause 1h'),
             click: () => this.callbacks.onSetDaytimeDnd(60),
           },
           {
-            label: '暂停提醒 2 小时',
+            label: pick('暂停提醒 2 小时', 'Pause 2h'),
             click: () => this.callbacks.onSetDaytimeDnd(120),
           },
           {
-            label: '今日暂停白天提醒',
+            label: pick('今日暂停白天提醒', 'Pause for Today'),
             click: () => this.callbacks.onSetDaytimeDnd('today'),
           },
           { type: 'separator' },
           {
-            label: '立即恢复白天提醒',
+            label: pick('立即恢复白天提醒', 'Resume Breaks'),
             enabled: state.daytime.phase === 'PAUSED_DND',
             click: () => this.callbacks.onSetDaytimeDnd(null),
           },
@@ -153,19 +202,44 @@ export class AppTrayManager {
       },
       { type: 'separator' },
       {
-        label: '现在就睡（立即进入 5 分钟冷静期）',
+        label: pick('现在就睡（立即进入 5 分钟冷静期）', 'Sleep Now (5m Cooling)'),
         enabled: !locked,
         click: () => this.callbacks.onSleepNow(),
       },
       {
         label: state.volume.muted
-          ? `取消系统静音（当前 ${state.volume.volumePercent}%）`
-          : `系统一键静音（当前 ${state.volume.volumePercent}%）`,
+          ? pick(
+              `取消系统静音（当前 ${state.volume.volumePercent}%）`,
+              `Unmute System (${state.volume.volumePercent}%)`,
+            )
+          : pick(
+              `系统一键静音（当前 ${state.volume.volumePercent}%）`,
+              `Mute System (${state.volume.volumePercent}%)`,
+            ),
         click: () => this.callbacks.onToggleMute(),
+      },
+      {
+        label: '语言 / Language',
+        submenu: [
+          {
+            label: '简体中文',
+            type: 'radio',
+            checked: !isEn,
+            click: () => this.callbacks.onSetLanguage('zh-CN'),
+          },
+          {
+            label: 'English',
+            type: 'radio',
+            checked: isEn,
+            click: () => this.callbacks.onSetLanguage('en-US'),
+          },
+        ],
       },
       { type: 'separator' },
       {
-        label: locked ? '锁屏期间不可直接退出' : '退出「早点睡觉」',
+        label: locked
+          ? pick('锁屏期间不可直接退出', 'Locked — Cannot Quit Directly')
+          : pick('退出「早点睡觉」', 'Quit Zaodian'),
         enabled: !locked,
         click: () => this.callbacks.onQuit(),
       },

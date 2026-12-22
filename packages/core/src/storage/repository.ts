@@ -1,5 +1,7 @@
 import type {
   InspirationNote,
+  JournalEntry,
+  JournalMood,
   PersistedAppData,
   SyncEvent,
 } from '../types.js';
@@ -7,6 +9,13 @@ import { createDefaultQuestions, DEFAULT_SETTINGS } from '../defaults.js';
 import { getNightKeyForTimestamp } from '../schedule/schedule.js';
 
 export const CURRENT_DATA_VERSION = 1;
+
+export const JOURNAL_MOOD_LABELS: Record<JournalMood, string> = {
+  energized: '精力充沛',
+  steady: '平稳专注',
+  tired: '有些疲惫',
+  anxious: '思绪繁杂',
+};
 
 export function createInitialPersistedData(
   deviceId: string,
@@ -20,6 +29,7 @@ export function createInitialPersistedData(
     questions: createDefaultQuestions(now),
     recentlyUsedQuestionIds: [],
     inspirations: [],
+    journals: {},
     records: {},
     daytimeStats: {},
     activeSession: null,
@@ -51,4 +61,16 @@ export function formatInspirationMarkdownEntry(note: InspirationNote): string {
         : '手动记录';
   const body = note.content.trim().replace(/\r\n/g, '\n').replace(/\n/g, '\n  ');
   return `- **${hh}:${mm}** \`[${tag}]\` ${body}\n`;
+}
+
+/**
+ * 生成单日日记的完整 Markdown 文档文本（用于 journals/YYYY-MM-DD.md 同步）
+ */
+export function formatJournalMarkdownDocument(entry: JournalEntry): string {
+  const updated = new Date(entry.updatedAt);
+  const hh = String(updated.getHours()).padStart(2, '0');
+  const mm = String(updated.getMinutes()).padStart(2, '0');
+  const moodPart = entry.mood ? `状态：${JOURNAL_MOOD_LABELS[entry.mood]} · ` : '';
+  const body = entry.content.replace(/\r\n/g, '\n').trim();
+  return `# ${entry.dayKey} 每日日记\n\n> ${moodPart}更新于 ${hh}:${mm}\n\n${body}\n`;
 }

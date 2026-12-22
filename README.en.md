@@ -13,7 +13,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11-5C7CFA?style=flat-square&logo=windows" alt="Windows 10/11" />
-  <img src="https://img.shields.io/badge/Version-v1.2.0-73DACA?style=flat-square" alt="v1.2.0" />
+  <img src="https://img.shields.io/badge/Version-v1.2.1-73DACA?style=flat-square" alt="v1.2.1" />
   <a href="https://github.com/FunkyTaff/zaodian-shuijiao/releases/latest"><img src="https://img.shields.io/github/v/release/FunkyTaff/zaodian-shuijiao?style=flat-square&color=7AA2F7&label=Release" alt="Latest Release" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-E0AF68?style=flat-square" alt="MIT License" /></a>
 </p>
@@ -69,8 +69,9 @@ Instead of building a brittle "inescapable digital jail", **Zaodian Shuijiao** b
   - **Short / Long Break Cycle**: A single timer fires every 30 minutes by default (two 30s non-disruptive eye/water breaks → third round upgrades to a 5m full stand-up & stretch). Taking a voluntary short break never skips a due long break, and dismissing a prompt honestly records a skipped break without advancing the cycle.
   - **Flow-Friendly Nudges & Dark Break Overlay**: Displays a subtle capsule while typing and expands cleanly once your hands pause; click into a multi-monitor dark rest overlay (one-click Lock Windows on long breaks, instant `Esc` exit) or switch to a compact corner timer.
   - **True Screen-Time Tracking & Night-Safe Hydration**: Tracks continuous & daily screen time without false pauses while reading/waiting on AI, auto-resets after ≥5m idle, tracks daily water intake (silences reminders 90m before bedtime), supports one-click Do Not Disturb, and automatically yields when `WARN_30M` begins.
-- **Honest Sleep Ledger & Missed-Night Detection**:
-  - Automatically backfills days when the app was never opened as **`missed`**, enforcing strict consecutive-day streaks. Supports honest manual backfill on missed days while keeping automatically settled records immutable.
+- **Honest Sleep Ledger, Missed-Night Backfill & One-Way Late-Night Downgrade**:
+  - Automatically backfills days when the app was never opened as **`missed`**, enforcing strict consecutive-day streaks. Supports honest manual backfill on missed days plus one-way honest downgrades (with notes) from system-settled early sleep to late night while preventing self-whitewashing.
+- **Daily Journal & Bilingual UI (简体中文 / English)**: Combines quick inspiration drops with daily journals (`journals/YYYY-MM-DD.md` sync & combined Markdown export), plus instant Chinese/English switching across the UI, tray, and built-in UCLA Mindful guided audio.
 - **Collapsible 1:1 Practice Drill & Overlay Preview**: Tucked neatly at the bottom of the home screen so you can test the full night flow and daytime overlays anytime without polluting your real sleep ledger.
 
 ---
@@ -130,14 +131,14 @@ npm run package:win
 ```
 
 ### Automated GitHub Releases
-Push a `v*` tag (e.g., `git tag v1.2.0 && git push origin v1.2.0`) to trigger GitHub Actions on `windows-latest`, which builds, tests, packages the portable `.exe` and `.zip`, and publishes them to GitHub Releases. You can also trigger `Release Windows` manually from the Actions tab.
+Push a `v*` tag (e.g., `git tag v1.2.1 && git push origin v1.2.1`) to trigger GitHub Actions on `windows-latest`, which builds, tests, packages the portable `.exe` and `.zip`, and publishes them to GitHub Releases. You can also trigger `Release Windows` manually from the Actions tab.
 
 ---
 
 ## Audio Credits
 
 - **Erik Satie – *Gymnopédie No. 1***: Public domain solo piano recording (Robin Alciatore via Musopen / Wikimedia Commons).
-- **Mandarin Breathing & Body Scan Guided Meditations**: Free public mindfulness recordings from [UCLA Mindful (MARC)](https://www.uclahealth.org/uclamindful/guided-meditations).
+- **Bilingual Breathing & Body Scan Guided Meditations**: Free public mindfulness recordings from [UCLA Mindful (MARC)](https://www.uclahealth.org/uclamindful/guided-meditations) (Mandarin Chinese & English by Diana Winston).
 
 ## License
 

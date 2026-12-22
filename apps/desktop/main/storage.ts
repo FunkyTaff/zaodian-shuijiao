@@ -7,8 +7,10 @@ import {
   DEFAULT_SETTINGS,
   createInitialPersistedData,
   formatInspirationMarkdownEntry,
+  formatJournalMarkdownDocument,
   type IAppRepository,
   type InspirationNote,
+  type JournalEntry,
   type PersistedAppData,
   type SyncEvent,
 } from '@zaodian/core';
@@ -18,6 +20,7 @@ export class DesktopJsonRepository implements IAppRepository {
   readonly dataFile: string;
   readonly lockFile: string;
   readonly inspirationsDir: string;
+  readonly journalsDir: string;
   readonly customAudioDir: string;
   readonly syncLogFile: string;
   private saveQueue: Promise<void> = Promise.resolve();
@@ -27,6 +30,7 @@ export class DesktopJsonRepository implements IAppRepository {
     this.dataFile = path.join(this.baseDir, 'data.json');
     this.lockFile = path.join(this.baseDir, 'active_session.lock');
     this.inspirationsDir = path.join(this.baseDir, 'inspirations');
+    this.journalsDir = path.join(this.baseDir, 'journals');
     this.customAudioDir = path.join(this.baseDir, 'custom-audio');
     this.syncLogFile = path.join(this.baseDir, 'sync-events.jsonl');
     this.ensureDirs();
@@ -35,6 +39,7 @@ export class DesktopJsonRepository implements IAppRepository {
   private ensureDirs(): void {
     fs.mkdirSync(this.baseDir, { recursive: true });
     fs.mkdirSync(this.inspirationsDir, { recursive: true });
+    fs.mkdirSync(this.journalsDir, { recursive: true });
     fs.mkdirSync(this.customAudioDir, { recursive: true });
   }
 
@@ -100,6 +105,7 @@ export class DesktopJsonRepository implements IAppRepository {
           ? parsed.recentlyUsedQuestionIds
           : [],
         inspirations: Array.isArray(parsed.inspirations) ? parsed.inspirations : [],
+        journals: parsed.journals ?? {},
         records: parsed.records ?? {},
         daytimeStats: parsed.daytimeStats ?? {},
         daytimeRuntime: parsed.daytimeRuntime ?? null,
@@ -150,6 +156,44 @@ export class DesktopJsonRepository implements IAppRepository {
     }
     fs.appendFileSync(filePath, formatInspirationMarkdownEntry(note), 'utf-8');
     return filePath;
+  }
+
+  /**
+   * 删除某条灵感后同步重写当晚 Markdown 文件（若该晚已无记录则删除空文件）
+   */
+  rewriteInspirationMarkdown(nightKey: string, notesForNight: InspirationNote[]): void {
+    this.ensureDirs();
+    const filePath = path.join(this.inspirationsDir, `${nightKey}.md`);
+    if (notesForNight.length === 0) {
+      try {
+        if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+      } catch {
+        // ignore
+      }
+      return;
+    }
+    const sorted = [...notesForNight].sort((a, b) => a.createdAt - b.createdAt);
+    const body = sorted.map((n) => formatInspirationMarkdownEntry(n)).join('');
+    fs.writeFileSync(filePath, `# ${nightKey} 深夜灵感投递箱\n\n${body}`, 'utf-8');
+  }
+
+  /**
+   * 将单日日记同步落盘为 journals/YYYY-MM-DD.md，便于用户用 Obsidian/Typora 直接查阅
+   */
+  writeJournalMarkdown(entry: JournalEntry): string {
+    this.ensureDirs();
+    const filePath = path.join(this.journalsDir, `${entry.dayKey}.md`);
+    fs.writeFileSync(filePath, formatJournalMarkdownDocument(entry), 'utf-8');
+    return filePath;
+  }
+
+  deleteJournalMarkdown(dayKey: string): void {
+    const filePath = path.join(this.journalsDir, `${dayKey}.md`);
+    try {
+      if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    } catch {
+      // ignore
+    }
   }
 
   async appendSyncEvent(event: SyncEvent): Promise<void> {

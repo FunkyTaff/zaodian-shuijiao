@@ -17,6 +17,8 @@ export type CoolingSubPhase = 'UNLOAD' | 'BREATHE';
 
 export type PowerActionType = 'sleep' | 'hibernate' | 'shutdown';
 
+export type AppLanguage = 'zh-CN' | 'en-US';
+
 export type SettlementTier =
   | 'perfect'
   | 'recovered'
@@ -39,9 +41,13 @@ export interface CoolingAudioTrackMeta {
   badge: string;
   description: string;
   fileName?: string;
+  /** 按界面语言覆盖的音频文件名（如英文版自动切 UCLA 英语原声） */
+  fileNameByLang?: Partial<Record<AppLanguage, string>>;
   loop: boolean;
   /** 非循环引导语音的完整时长（秒）；若大于默认呼吸阶段时长，冷静期会自动延长以保证完整放完 */
   durationSec?: number;
+  /** 按界面语言覆盖的非循环引导语音时长（秒） */
+  durationSecByLang?: Partial<Record<AppLanguage, number>>;
 }
 
 export interface BreathingPattern {
@@ -191,6 +197,8 @@ export interface DaytimeBreakSummary {
 }
 
 export interface AppSettings {
+  /** 界面语言：简体中文 / English */
+  language?: AppLanguage;
   weekdayBedtime: TimeOfDay;
   weekendBedtime: TimeOfDay;
   /** 睡前缓冲时长（分钟），关电脑时间 = 入睡时间 - 缓冲时长 */
@@ -264,6 +272,16 @@ export interface InspirationNote {
   source: 'warn_10m' | 'cooling_unload' | 'manual';
   content: string;
   deviceId: string;
+}
+
+export type JournalMood = 'energized' | 'steady' | 'tired' | 'anxious';
+
+export interface JournalEntry {
+  dayKey: string; // YYYY-MM-DD
+  content: string;
+  mood?: JournalMood;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface VolumeSnapshot {
@@ -343,8 +361,14 @@ export interface SleepDayRecord {
   emergencyEscaped: boolean;
   abnormallyInterrupted: boolean;
   settlementTier: SettlementTier;
+  /** 系统原本自动结算的档位（用户触发次日诚实降级时保留，撤销时仅能恢复到此档位） */
+  systemOriginalTier?: SettlementTier;
   /** 是否为用户事后手动补录（例如当天未开电脑但确实早睡/熬夜） */
   manualBackfill?: boolean;
+  /** 是否为用户次日单向诚实降级修正（例如按时关电脑但卧床玩手机熬夜） */
+  manualAdjusted?: boolean;
+  /** 用户补充的当晚实际情况备注（如：睡前刷手机、临时有事、失眠难入睡） */
+  manualNote?: string;
   /** 预留 V2.0 养成系统字段 */
   rewardClaimed: boolean;
   interrogations: InterrogationRecord[];
@@ -394,6 +418,7 @@ export interface PersistedAppData {
   questions: QuestionItem[];
   recentlyUsedQuestionIds: string[];
   inspirations: InspirationNote[];
+  journals?: Record<string, JournalEntry>;
   records: Record<string, SleepDayRecord>;
   daytimeStats?: Record<string, DaytimeDailyStats>;
   daytimeRuntime?: DaytimeRuntimeSnapshot | null;

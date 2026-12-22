@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   LocalQuestionBankProvider,
   adjustCoolingForTrackSwitch,
+  adjustSleepDayRecord,
   applyManualBackfillRecord,
   backfillMissedNights,
   cancelInterrogation,
@@ -11,6 +12,7 @@ import {
   completeInterrogationAnswers,
   computeCoolingProgress,
   computeDaytimeSummary,
+  computeInitialCoolingTotalSec,
   computeLedgerStats,
   computeShutdownTimeOfDay,
   confirmSnooze,
@@ -30,10 +32,13 @@ import {
   planAudioOnSleepReady,
   planAudioOnWakeOrExit,
   recordWaterCup,
+  resolveCoolingTrackDurationSec,
+  resolveCoolingTrackFileName,
   resolveNightSchedule,
   scheduleDelayedSleep,
   setDaytimeDndUntil,
   settleNightSession,
+  skipCoolingToReady,
   skipCoolingUnload,
   skipDaytimePrompt,
   snoozeDaytimePrompt,
@@ -197,6 +202,30 @@ describe('night state machine & audio automation', () => {
     sess = tickNightSession(sess, DEFAULT_SETTINGS, tCoolingDone).session;
     expect(sess.phase).toBe('LOCKED_READY');
     expect(sess.coolingCompleted).toBe(true);
+
+    // Skipping cooling directly to goodnight landing stays locked (LOCKED_READY) without unlocking
+    const earlyCooling = createFreshSession(DEFAULT_SETTINGS, tLock, { initialPhase: 'COOLING' });
+    const skipped = skipCoolingToReady(earlyCooling);
+    expect(skipped.phase).toBe('LOCKED_READY');
+    expect(skipped.coolingCompleted).toBe(true);
+
+    // An undismissed MORNING_SETTLEMENT from a prior night MUST NOT block the next night's WARN_30M / COOLING!
+    const staleMorning = {
+      ...createFreshSession(
+        DEFAULT_SETTINGS,
+        new Date(2026, 11, 9, 22, 0, 0).getTime(),
+        { initialPhase: 'MORNING_SETTLEMENT' },
+      ),
+      nightKey: '2026-12-09',
+    };
+    // Dec 10 evening 22:05 (weekday bedtime 23:30, buffer 60m -> shutdown 22:30, warn30m 22:00)
+    const nextNightWarn = tickNightSession(
+      staleMorning,
+      DEFAULT_SETTINGS,
+      new Date(2026, 11, 10, 22, 5, 0).getTime(),
+    );
+    expect(nextNightWarn.session.nightKey).toBe('2026-12-10');
+    expect(nextNightWarn.session.phase).toBe('WARN_30M');
   });
 
   it('handles interrogation -> snooze -> snooze_warn -> snooze_locked -> sleep settlement', () => {
@@ -339,6 +368,45 @@ describe('night state machine & audio automation', () => {
     sess = adjustCoolingForTrackSwitch(afterPiano, bodySettings, tSwitch + 2000);
     const progBody = computeCoolingProgress(sess, bodySettings, tSwitch + 2000);
     expect(progBody.remainingTotalSec).toBeGreaterThanOrEqual(250);
+  });
+
+  it('resolves language-specific UCLA guided meditation audio files and durations', () => {
+    expect(resolveCoolingTrackFileName('mandarin_breathing', 'zh-CN')).toBe(
+      'mandarin-breathing.mp3',
+    );
+    expect(resolveCoolingTrackFileName('mandarin_breathing', 'en-US')).toBe(
+      'english-breathing.mp3',
+    );
+    expect(resolveCoolingTrackDurationSec('mandarin_breathing', 'en-US')).toBe(331);
+
+    expect(resolveCoolingTrackFileName('mandarin_bodyscan', 'zh-CN')).toBe(
+      'mandarin-bodyscan.mp3',
+    );
+    expect(resolveCoolingTrackFileName('mandarin_bodyscan', 'en-US')).toBe(
+      'english-bodyscan.mp3',
+    );
+    expect(resolveCoolingTrackDurationSec('mandarin_bodyscan', 'en-US')).toBe(164);
+
+    // English breathing (331s) extends cooling to 60 + 334 = 394s; English short body scan (164s) fits inside base 300s
+    const enBreathingInit = computeInitialCoolingTotalSec(
+      { ...DEFAULT_SETTINGS, language: 'en-US' },
+      false,
+      1,
+    );
+    expect(enBreathingInit.totalSec).toBe(394);
+    expect(enBreathingInit.extendedForAudio).toBe(true);
+
+    const enBodyScanInit = computeInitialCoolingTotalSec(
+      {
+        ...DEFAULT_SETTINGS,
+        language: 'en-US',
+        audio: { ...DEFAULT_SETTINGS.audio, coolingAudioTrack: 'mandarin_bodyscan' },
+      },
+      false,
+      1,
+    );
+    expect(enBodyScanInit.totalSec).toBe(300);
+    expect(enBodyScanInit.extendedForAudio).toBe(false);
   });
 });
 
@@ -506,6 +574,17 @@ describe('daytime break rhythm (short eye/water + long stretch)', () => {
     st = setDaytimeDndUntil(st, t0 + 30 * 60_000);
     expect(st.phase).toBe('PAUSED_DND');
 
+    // MORNING_SETTLEMENT banner belongs to daytime and MUST NOT pause daytime break counting
+    const morningTick = tickDaytimeBreak(idleRes.state, DEFAULT_DAYTIME_SETTINGS, {
+      now: t0 + 15_000,
+      deltaSec: 1,
+      idleSec: 0,
+      nightPhase: 'MORNING_SETTLEMENT',
+      plannedBedtimeAt: bedtime,
+    });
+    expect(morningTick.state.phase).toBe('WORKING');
+    expect(morningTick.state.continuousSittingSeconds).toBe(1);
+
     // Entering night WARN_30M forces daytime to yield
     const nightTick = tickDaytimeBreak(st, DEFAULT_DAYTIME_SETTINGS, {
       now: t0 + 20_000,
@@ -588,5 +667,108 @@ describe('missed nights backfill & honest ledger streaks', () => {
     expect(statsAfter.currentEarlyStreak).toBe(3);
     expect(statsAfter.weeklyMissedNights).toBe(0);
     expect(r8.records['2026-12-08'].manualBackfill).toBe(true);
+  });
+
+  it('supports one-way honest downgrade of early sleep with safe undo, while blocking cheating on real overdraft', () => {
+    const bank = createDefaultQuestions(1000);
+    const dec6Perfect = settleNightSession(
+      {
+        ...createFreshSession(
+          DEFAULT_SETTINGS,
+          new Date(2026, 11, 6, 22, 30, 0).getTime(),
+          { initialPhase: 'LOCKED_READY' },
+        ),
+        sleepStartedAt: new Date(2026, 11, 6, 22, 35, 0).getTime(),
+      },
+      new Date(2026, 11, 7, 6, 30, 0).getTime(),
+      DEFAULT_SETTINGS.minSleepHours,
+    );
+    const dec7Overdraft = settleNightSession(
+      {
+        ...createFreshSession(
+          DEFAULT_SETTINGS,
+          new Date(2026, 11, 7, 22, 30, 0).getTime(),
+          { initialPhase: 'LOCKED_READY' },
+        ),
+        snoozeCount: 3,
+        overdraftMinutes: 45,
+        sleepStartedAt: new Date(2026, 11, 7, 23, 20, 0).getTime(),
+      },
+      new Date(2026, 11, 8, 7, 0, 0).getTime(),
+      DEFAULT_SETTINGS.minSleepHours,
+    );
+    expect(dec6Perfect.settlementTier).toBe('perfect');
+    expect(dec7Overdraft.settlementTier).toBe('overdraft');
+
+    const baseRecords = {
+      '2026-12-06': dec6Perfect,
+      '2026-12-07': dec7Overdraft,
+    };
+
+    // 1. Honest downgrade of Dec 6 (turned off PC on time, but scrolled phone in bed)
+    const down = adjustSleepDayRecord(
+      baseRecords,
+      '2026-12-06',
+      { tier: 'overdraft', note: '睡前刷手机到两点' },
+      DEFAULT_SETTINGS,
+    );
+    expect(down.ok).toBe(true);
+    if (!down.ok) return;
+    expect(down.record.settlementTier).toBe('overdraft');
+    expect(down.record.systemOriginalTier).toBe('perfect');
+    expect(down.record.manualAdjusted).toBe(true);
+    expect(down.record.manualNote).toBe('睡前刷手机到两点');
+
+    const statsDowngraded = computeLedgerStats(
+      down.records,
+      bank,
+      new Date(2026, 11, 8, 9, 0, 0).getTime(),
+    );
+    expect(statsDowngraded.totalPerfectNights).toBe(0);
+    expect(statsDowngraded.currentEarlyStreak).toBe(0);
+    expect(statsDowngraded.currentLateNightStreak).toBe(2);
+
+    // 2. Undo downgrade restores strictly to systemOriginalTier ('perfect')
+    const restored = adjustSleepDayRecord(
+      down.records,
+      '2026-12-06',
+      { tier: 'restore_original' },
+      DEFAULT_SETTINGS,
+    );
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) return;
+    expect(restored.record.settlementTier).toBe('perfect');
+    expect(restored.record.manualAdjusted).toBe(false);
+    expect(restored.record.systemOriginalTier).toBeUndefined();
+    expect(restored.record.manualNote).toBeUndefined();
+
+    // 3. Anti-cheating: CANNOT upgrade machine-settled Dec 7 overdraft to perfect or erase to missed
+    const cheatPerfect = adjustSleepDayRecord(
+      restored.records,
+      '2026-12-07',
+      { tier: 'perfect' },
+      DEFAULT_SETTINGS,
+    );
+    expect(cheatPerfect.ok).toBe(false);
+
+    const cheatMissed = adjustSleepDayRecord(
+      restored.records,
+      '2026-12-07',
+      { tier: 'missed' },
+      DEFAULT_SETTINGS,
+    );
+    expect(cheatMissed.ok).toBe(false);
+
+    // 4. CAN still attach an honest note to machine-settled overdraft
+    const noteOnly = adjustSleepDayRecord(
+      restored.records,
+      '2026-12-07',
+      { note: '临时处理线上紧急问题' },
+      DEFAULT_SETTINGS,
+    );
+    expect(noteOnly.ok).toBe(true);
+    if (!noteOnly.ok) return;
+    expect(noteOnly.record.settlementTier).toBe('overdraft');
+    expect(noteOnly.record.manualNote).toBe('临时处理线上紧急问题');
   });
 });

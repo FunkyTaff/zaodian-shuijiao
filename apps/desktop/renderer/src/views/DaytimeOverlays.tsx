@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { DesktopAppState } from '../../../shared/ipc.js';
+import { useI18n } from '../i18n.js';
 
 function formatMMSS(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
@@ -19,10 +20,10 @@ function formatMMSS(sec: number): string {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
-function formatDurationLabel(sec: number): string {
-  if (sec < 60) return `${sec} 秒`;
+function formatDurationLabel(sec: number, isEn: boolean): string {
+  if (sec < 60) return isEn ? `${sec}s` : `${sec} 秒`;
   const m = Math.round(sec / 60);
-  return `${m} 分钟`;
+  return isEn ? `${m}m` : `${m} 分钟`;
 }
 
 /**
@@ -32,10 +33,11 @@ function formatDurationLabel(sec: number): string {
  * - 连续推迟 >= 2 次时边框柔和转为琥珀暖黄，温和提醒真实连续用屏时长
  */
 export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state }) => {
+  const { isEn, pick } = useI18n();
   const { daytime, daytimeSummary, settings } = state;
   const isLong = daytimeSummary.nextBreakKind === 'long';
   const isAmber = daytimeSummary.isAmberUrgent;
-  const durationLabel = formatDurationLabel(daytimeSummary.currentBreakDurationSec);
+  const durationLabel = formatDurationLabel(daytimeSummary.currentBreakDurationSec, isEn);
 
   // Compact flow-safe pill while user is actively typing
   if (!daytime.promptExpanded) {
@@ -59,10 +61,14 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
               <Eye className="h-3.5 w-3.5 shrink-0 text-[#7aa2f7]" />
             )}
             <span>
-              {isLong ? `该长休息了（${durationLabel}）` : `短休护眼（${durationLabel}）`}
+              {isLong
+                ? pick(`该长休息了（${durationLabel}）`, `Long break due (${durationLabel})`)
+                : pick(`短休护眼（${durationLabel}）`, `Eye break (${durationLabel})`)}
             </span>
           </span>
-          <span className="text-[11px] opacity-70">停手自动展开</span>
+          <span className="text-[11px] opacity-70">
+            {pick('停手自动展开', 'Expands on pause')}
+          </span>
         </button>
       </div>
     );
@@ -109,20 +115,27 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
                     }`}
                   >
                     {isLong
-                      ? `长休息 · 彻底放松 ${durationLabel}`
-                      : `短休息 · 不打断心流 ${durationLabel}`}
+                      ? pick(`长休息 · 彻底放松 ${durationLabel}`, `Long Break · Full Reset (${durationLabel})`)
+                      : pick(`短休息 · 不打断心流 ${durationLabel}`, `Short Break · Flow-Safe (${durationLabel})`)}
                   </span>
                   {daytime.isSimulation && (
                     <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-300">
-                      预览
+                      {pick('预览', 'Preview')}
                     </span>
                   )}
                 </div>
                 <div className="tabular-nums text-[11px] text-slate-400">
                   {daytimeSummary.continuousSittingMinutes > 0
-                    ? `已连续用屏 ${daytimeSummary.continuousSittingMinutes} 分钟`
-                    : `周期第 ${daytimeSummary.roundInCycle}/${daytimeSummary.longBreakEveryRounds} 轮`}
-                  {daytime.snoozeCount > 0 && ` · 已推迟 ${daytime.snoozeCount} 次`}
+                    ? pick(
+                        `已连续用屏 ${daytimeSummary.continuousSittingMinutes} 分钟`,
+                        `${daytimeSummary.continuousSittingMinutes}m continuous screen time`,
+                      )
+                    : pick(
+                        `周期第 ${daytimeSummary.roundInCycle}/${daytimeSummary.longBreakEveryRounds} 轮`,
+                        `Round ${daytimeSummary.roundInCycle}/${daytimeSummary.longBreakEveryRounds}`,
+                      )}
+                  {daytime.snoozeCount > 0 &&
+                    pick(` · 已推迟 ${daytime.snoozeCount} 次`, ` · Snoozed ${daytime.snoozeCount}x`)}
                 </div>
               </div>
             </div>
@@ -131,7 +144,7 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
               type="button"
               onClick={() => void window.zaodianApi.skipDaytimePrompt()}
               className="rounded-lg p-1 text-slate-500 transition hover:bg-white/5 hover:text-slate-300"
-              title="关闭提醒（记为未休息，保留当前轮次）"
+              title={pick('关闭提醒（记为未休息，保留当前轮次）', 'Dismiss (marks as skipped, keeps round)')}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -143,14 +156,16 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
               <Eye className="h-3.5 w-3.5 shrink-0 text-[#7aa2f7]" />
               <span>
                 {isLong
-                  ? '离开屏幕远眺或闭目养神，让视觉神经彻底降噪'
-                  : '抬头远眺窗外或闭眼 20 秒，眨眼放松睫状肌'}
+                  ? pick('离开屏幕远眺或闭目养神，让视觉神经彻底降噪', 'Step away and rest your eyes to fully decompress')
+                  : pick('抬头远眺窗外或闭眼 20 秒，眨眼放松睫状肌', 'Look 20 ft away or close your eyes for 20 seconds')}
               </span>
             </div>
             {isLong && (
               <div className="flex items-center gap-2">
                 <Footprints className="h-3.5 w-3.5 shrink-0 text-[#73daca]" />
-                <span>起身离开工位走动，转动肩颈、伸展腰背</span>
+                <span>
+                  {pick('起身离开工位走动，转动肩颈、伸展腰背', 'Stand up, walk around, and stretch your shoulders & back')}
+                </span>
               </div>
             )}
             {daytimeSummary.showHydration && (
@@ -158,11 +173,14 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
                 <span className="flex items-center gap-2">
                   <Droplets className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                   <span>
-                    {isLong ? '顺手去接满一杯温水' : '顺手喝几口水'}（今日{' '}
+                    {isLong
+                      ? pick('顺手去接满一杯温水', 'Refill a cup of water')
+                      : pick('顺手喝几口水', 'Take a sip of water')}
+                    {isEn ? ' (' : '（今日 '}
                     <span className="tabular-nums text-sky-300">
                       {daytime.today.waterCups}/{settings.daytime.dailyWaterTargetCups}
-                    </span>{' '}
-                    杯）
+                    </span>
+                    {isEn ? ' cups)' : ' 杯）'}
                   </span>
                 </span>
                 <button
@@ -177,10 +195,10 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
                   {daytime.hydratedThisBreak ? (
                     <>
                       <Check className="h-3 w-3" />
-                      已喝
+                      {pick('已喝', 'Done')}
                     </>
                   ) : (
-                    '+1 杯'
+                    pick('+1 杯', '+1 Cup')
                   )}
                 </button>
               </div>
@@ -198,7 +216,7 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
                 : 'bg-[#7aa2f7] hover:bg-[#91b4ff]'
             }`}
           >
-            现在休整（{durationLabel}）
+            {pick(`现在休整（${durationLabel}）`, `Start Break (${durationLabel})`)}
           </button>
           <button
             type="button"
@@ -212,9 +230,9 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
             type="button"
             onClick={() => void window.zaodianApi.skipDaytimePrompt()}
             className="rounded-xl border border-white/[0.07] px-2.5 py-2 text-xs text-slate-400 transition hover:text-slate-200"
-            title="记为未休息，轮次不推进"
+            title={pick('记为未休息，轮次不推进', 'Record as skipped without advancing round')}
           >
-            暂不休
+            {pick('暂不休', 'Skip')}
           </button>
         </div>
       </div>
@@ -222,12 +240,8 @@ export const DaytimePromptView: React.FC<{ state: DesktopAppState }> = ({ state 
   );
 };
 
-/**
- * 白天休整倒计时视图：
- * - 支持全屏低亮度暗夜遮罩（柔和护眼，按 Esc 或点击立即退出，零压迫）
- * - 支持右下角极简小窗模式（完全不遮挡屏幕）
- */
 export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state }) => {
+  const { pick } = useI18n();
   const { daytime, daytimeSummary, settings } = state;
   const isLong = daytime.currentBreakKind === 'long';
   const isMini = settings.daytime.displayMode === 'mini';
@@ -260,14 +274,16 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
               }`}
             >
               {isLong ? <Coffee className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              {isLong ? '长休息 · 彻底放松' : '短休息 · 远眺护眼'}
+              {isLong
+                ? pick('长休息 · 彻底放松', 'Long Break · Full Reset')
+                : pick('短休息 · 远眺护眼', 'Short Break · Eye Rest')}
             </span>
             <button
               type="button"
               onClick={() => void window.zaodianApi.endDaytimeRest()}
               className="rounded-lg px-2 py-0.5 text-[11px] text-slate-400 hover:bg-white/5 hover:text-slate-200"
             >
-              结束
+              {pick('结束', 'End')}
             </button>
           </div>
 
@@ -282,15 +298,17 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
                 className="inline-flex items-center gap-1.5 rounded-xl border border-sky-400/25 bg-sky-400/10 px-3 py-1.5 text-xs text-sky-300 transition hover:bg-sky-400/20"
               >
                 <Droplets className="h-3.5 w-3.5" />
-                {daytime.hydratedThisBreak ? '已喝一杯' : '顺手喝水 +1'}
+                {daytime.hydratedThisBreak
+                  ? pick('已喝一杯', 'Hydrated')
+                  : pick('顺手喝水 +1', 'Water +1')}
               </button>
             )}
           </div>
 
           <p className="text-[11px] text-slate-400">
             {isLong
-              ? '起身走动、舒展肩颈，倒计时结束轻声提醒归位。'
-              : '视线离开代码，远眺窗外 20 秒，让眼睛松一口气。'}
+              ? pick('起身走动、舒展肩颈，倒计时结束轻声提醒归位。', 'Walk and stretch; a soft chime will signal when time is up.')
+              : pick('视线离开代码，远眺窗外 20 秒，让眼睛松一口气。', 'Look away from the screen for 20s and let your eyes relax.')}
           </p>
         </div>
       </div>
@@ -317,20 +335,27 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
           {isLong ? <Coffee className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           <span>
             {isLong
-              ? '彻底放松 · 长休息'
-              : `短休息 · 第 ${daytimeSummary.roundInCycle}/${daytimeSummary.longBreakEveryRounds} 轮`}
+              ? pick('彻底放松 · 长休息', 'Full Reset · Long Break')
+              : pick(
+                  `短休息 · 第 ${daytimeSummary.roundInCycle}/${daytimeSummary.longBreakEveryRounds} 轮`,
+                  `Short Break · Round ${daytimeSummary.roundInCycle}/${daytimeSummary.longBreakEveryRounds}`,
+                )}
           </span>
-          {daytime.isSimulation && <span className="opacity-70">（体验预览）</span>}
+          {daytime.isSimulation && (
+            <span className="opacity-70">{pick('（体验预览）', '(Preview)')}</span>
+          )}
         </div>
 
         <div>
           <h1 className="text-2xl font-medium tracking-wide text-slate-100">
-            {isLong ? '离开座位走动几分钟，给大脑和身体充个电' : '把视线从屏幕移开，远眺窗外 20 秒'}
+            {isLong
+              ? pick('离开座位走动几分钟，给大脑和身体充个电', 'Step away from your desk and recharge')
+              : pick('把视线从屏幕移开，远眺窗外 20 秒', 'Look away from the screen for 20 seconds')}
           </h1>
           <p className="mt-2 text-sm text-slate-400">
             {isLong
-              ? '伸展肩颈腰背、倒杯温水走一圈；倒计时结束后会响一声轻提示音。'
-              : '不用中断思路，只是让眼睛松弛一下、顺手喝口水，马上回到心流。'}
+              ? pick('伸展肩颈腰背、倒杯温水走一圈；倒计时结束后会响一声轻提示音。', 'Stretch your shoulders & back, grab some water. A soft chime will play when done.')
+              : pick('不用中断思路，只是让眼睛松弛一下、顺手喝口水，马上回到心流。', 'Keep your mental flow—just relax your eyes, take a sip, and return refreshed.')}
           </p>
         </div>
 
@@ -342,27 +367,38 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
         <div className="grid grid-cols-3 gap-2.5 text-left">
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
             <Eye className="h-4 w-4 text-[#7aa2f7]" />
-            <div className="mt-1.5 text-xs font-medium text-slate-200">远眺护眼</div>
-            <div className="mt-0.5 text-[11px] text-slate-400">看远处或闭眼深呼吸</div>
+            <div className="mt-1.5 text-xs font-medium text-slate-200">
+              {pick('远眺护眼', 'Rest Eyes')}
+            </div>
+            <div className="mt-0.5 text-[11px] text-slate-400">
+              {pick('看远处或闭眼深呼吸', 'Look far or close eyes')}
+            </div>
           </div>
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
             <Footprints className="h-4 w-4 text-[#73daca]" />
             <div className="mt-1.5 text-xs font-medium text-slate-200">
-              {isLong ? '起身拉伸' : '沉肩抬头'}
+              {isLong ? pick('起身拉伸', 'Stand & Stretch') : pick('沉肩抬头', 'Drop Shoulders')}
             </div>
             <div className="mt-0.5 text-[11px] text-slate-400">
-              {isLong ? '离开工位走动活动腰背' : '放松下垂双肩与颈椎'}
+              {isLong
+                ? pick('离开工位走动活动腰背', 'Walk around & stretch')
+                : pick('放松下垂双肩与颈椎', 'Unclench neck & jaw')}
             </div>
           </div>
           <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3">
             <Droplets className="h-4 w-4 text-sky-400" />
             <div className="mt-1.5 text-xs font-medium text-slate-200">
-              {daytimeSummary.hydrationMutedForBedtime ? '临睡免催水' : '顺手喝水'}
+              {daytimeSummary.hydrationMutedForBedtime
+                ? pick('临睡免催水', 'Bedtime Cutoff')
+                : pick('顺手喝水', 'Hydrate')}
             </div>
             <div className="tabular-nums mt-0.5 text-[11px] text-slate-400">
               {daytimeSummary.hydrationMutedForBedtime
-                ? '睡前减少饮水防起夜'
-                : `今日 ${daytime.today.waterCups}/${settings.daytime.dailyWaterTargetCups} 杯`}
+                ? pick('睡前减少饮水防起夜', 'Less water near bed')
+                : pick(
+                    `今日 ${daytime.today.waterCups}/${settings.daytime.dailyWaterTargetCups} 杯`,
+                    `Today ${daytime.today.waterCups}/${settings.daytime.dailyWaterTargetCups} cups`,
+                  )}
             </div>
           </div>
         </div>
@@ -381,12 +417,12 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
               {daytime.hydratedThisBreak ? (
                 <>
                   <Sparkles className="h-3.5 w-3.5" />
-                  已记录喝水（{daytime.today.waterCups} 杯）
+                  {pick(`已记录喝水（${daytime.today.waterCups} 杯）`, `Logged (${daytime.today.waterCups} cups)`)}
                 </>
               ) : (
                 <>
                   <Droplets className="h-3.5 w-3.5" />
-                  顺手喝了一杯（+1）
+                  {pick('顺手喝了一杯（+1）', 'Drank a Cup (+1)')}
                 </>
               )}
             </button>
@@ -399,7 +435,7 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#73daca]/30 bg-[#73daca]/12 px-4 py-2.5 text-xs font-medium text-[#9ceee2] transition hover:bg-[#73daca]/20"
             >
               <Lock className="h-3.5 w-3.5" />
-              起身离开 · 锁定 Windows
+              {pick('起身离开 · 锁定 Windows', 'Step Away · Lock Windows')}
             </button>
           )}
 
@@ -408,7 +444,7 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
             onClick={() => void window.zaodianApi.endDaytimeRest()}
             className="rounded-xl border border-white/12 bg-white/[0.06] px-5 py-2.5 text-xs text-slate-300 transition hover:bg-white/[0.12] hover:text-white"
           >
-            提前结束，回到工作（Esc）
+            {pick('提前结束，回到工作（Esc）', 'Return to Work (Esc)')}
           </button>
         </div>
       </div>
@@ -416,10 +452,8 @@ export const DaytimeRestView: React.FC<{ state: DesktopAppState }> = ({ state })
   );
 };
 
-/**
- * 多显示器副屏专用极简暗夜休整遮罩（不抢视线，仅显示柔和时钟与剩余倒计时，按 Esc 同样可随时退出）
- */
 export const DaytimeRestSecondaryView: React.FC<{ state: DesktopAppState }> = ({ state }) => {
+  const { pick } = useI18n();
   const { daytime, daytimeSummary } = state;
   const isLong = daytime.currentBreakKind === 'long';
   const d = new Date(state.now);
@@ -449,10 +483,14 @@ export const DaytimeRestSecondaryView: React.FC<{ state: DesktopAppState }> = ({
         {clockStr}
       </div>
       <div className="tabular-nums mt-3 text-xs tracking-wide text-slate-500">
-        {isLong ? '长休息中' : '短休息护眼中'} · 剩余{' '}
+        {isLong ? pick('长休息中', 'Long break') : pick('短休息护眼中', 'Short eye break')} ·{' '}
+        {pick('剩余 ', '')}
         {formatMMSS(daytimeSummary.restRemainingSec)}
+        {pick('', ' left')}
       </div>
-      <div className="mt-2 text-[11px] text-slate-600">按 Esc 随时返回工作</div>
+      <div className="mt-2 text-[11px] text-slate-600">
+        {pick('按 Esc 随时返回工作', 'Press Esc to return to work')}
+      </div>
     </div>
   );
 };

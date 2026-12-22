@@ -49,6 +49,7 @@ async function bootstrap(): Promise<void> {
     onStartDaytimeRest: (kind) => void controller?.startDaytimeRestAction(kind),
     onAddWaterCup: () => void controller?.addWaterCupAction(1),
     onSetDaytimeDnd: (preset) => void controller?.setDaytimeDndAction(preset),
+    onSetLanguage: (language) => void controller?.updateSettings({ language }),
     onQuit: () => {
       windows?.setQuitting(true);
       app.quit();
@@ -108,6 +109,7 @@ function registerIpcHandlers(ctrl: DesktopAppController): void {
 
   ipcMain.handle('night:sleep-now', () => ctrl.sleepNow());
   ipcMain.handle('night:skip-unload', () => ctrl.skipUnload());
+  ipcMain.handle('night:skip-cooling-to-ready', () => ctrl.skipCoolingToReadyAction());
   ipcMain.handle('night:start-interrogation', () => ctrl.startInterrogationAction());
   ipcMain.handle('night:cancel-interrogation', () => ctrl.cancelInterrogationAction());
   ipcMain.handle('night:submit-interrogation', (_e, answers) =>
@@ -148,7 +150,15 @@ function registerIpcHandlers(ctrl: DesktopAppController): void {
   ipcMain.handle('inspiration:add', (_e, { content, source }) =>
     ctrl.addInspiration(content, source),
   );
+  ipcMain.handle('inspiration:delete', (_e, id) => ctrl.deleteInspiration(id));
+  ipcMain.handle('inspiration:export-md', () => ctrl.exportInspirationsMarkdown());
   ipcMain.handle('inspiration:open-folder', () => ctrl.openInspirationsFolder());
+
+  ipcMain.handle('journal:save', (_e, { dayKey, content, mood }) =>
+    ctrl.saveJournalAction(dayKey, content, mood),
+  );
+  ipcMain.handle('journal:delete', (_e, dayKey) => ctrl.deleteJournalAction(dayKey));
+  ipcMain.handle('journal:open-folder', () => ctrl.openJournalsFolder());
 
   ipcMain.handle('question:add', (_e, { text, category, highImpact, source }) =>
     ctrl.addQuestion(text, category, highImpact, source),
@@ -159,6 +169,9 @@ function registerIpcHandlers(ctrl: DesktopAppController): void {
   ipcMain.handle('question:delete', (_e, id) => ctrl.deleteQuestion(id));
   ipcMain.handle('ledger:backfill-night', (_e, { nightKey, tier }) =>
     ctrl.backfillNightRecordAction(nightKey, tier),
+  );
+  ipcMain.handle('ledger:adjust-night', (_e, { nightKey, payload }) =>
+    ctrl.adjustNightRecordAction(nightKey, payload),
   );
 
   ipcMain.handle('daytime:start-rest', (_e, kind) =>

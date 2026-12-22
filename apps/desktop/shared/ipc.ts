@@ -6,6 +6,8 @@ import type {
   DaytimeBreakSummary,
   InspirationNote,
   InterrogationAnswer,
+  JournalEntry,
+  JournalMood,
   LedgerStats,
   NightPhase,
   NightScheduleWindow,
@@ -13,6 +15,7 @@ import type {
   PowerActionType,
   QuestionItem,
   SleepDayRecord,
+  SleepRecordAdjustmentPayload,
   SnoozeTierPolicy,
   SystemVolumeState,
 } from '@zaodian/core';
@@ -36,6 +39,7 @@ export interface DesktopAppState {
   stats: LedgerStats;
   questions: QuestionItem[];
   inspirations: InspirationNote[];
+  journals: Record<string, JournalEntry>;
   records: Record<string, SleepDayRecord>;
   daytime: DaytimeBreakState;
   daytimeSummary: DaytimeBreakSummary;
@@ -46,6 +50,7 @@ export interface DesktopAppState {
   emergencyCode: string;
   lastSettledRecord: SleepDayRecord | null;
   inspirationsDir: string;
+  journalsDir: string;
 }
 
 export type SimulationTarget =
@@ -79,6 +84,7 @@ export interface ZaodianDesktopApi {
   // Night flow controls
   sleepNow(): Promise<DesktopAppState>;
   skipUnload(): Promise<DesktopAppState>;
+  skipCoolingToReady(): Promise<DesktopAppState>;
   startInterrogation(): Promise<DesktopAppState>;
   cancelInterrogation(): Promise<DesktopAppState>;
   submitInterrogation(answers: InterrogationAnswer[]): Promise<ActionResult>;
@@ -98,12 +104,21 @@ export interface ZaodianDesktopApi {
   dismissMorningSettlement(): Promise<DesktopAppState>;
   triggerEmergencyEscape(inputCode: string): Promise<ActionResult>;
 
-  // Inspirations & Question Bank
+  // Inspirations, Daily Journals & Question Bank
   addInspiration(
     content: string,
     source: InspirationNote['source'],
   ): Promise<ActionResult>;
+  deleteInspiration(id: string): Promise<ActionResult>;
+  exportInspirationsMarkdown(): Promise<ActionResult & { filePath?: string }>;
   openInspirationsFolder(): Promise<void>;
+  saveJournal(
+    dayKey: string,
+    content: string,
+    mood?: JournalMood | null,
+  ): Promise<ActionResult>;
+  deleteJournal(dayKey: string): Promise<ActionResult>;
+  openJournalsFolder(): Promise<void>;
   addQuestion(
     text: string,
     category: QuestionItem['category'],
@@ -118,6 +133,10 @@ export interface ZaodianDesktopApi {
   backfillNightRecord(
     nightKey: string,
     tier: 'perfect' | 'overdraft' | 'missed',
+  ): Promise<ActionResult>;
+  adjustNightRecord(
+    nightKey: string,
+    payload: SleepRecordAdjustmentPayload,
   ): Promise<ActionResult>;
 
   // Daytime break (eye-rest + stretch + hydration, short & long cycle)

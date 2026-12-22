@@ -8,8 +8,12 @@ import type {
   QuestionItem,
   VolumeSnapshot,
 } from '../types.js';
-import { COOLING_AUDIO_TRACKS } from '../defaults.js';
+import {
+  COOLING_AUDIO_TRACKS,
+  resolveCoolingTrackDurationSec,
+} from '../defaults.js';
 import { resolveNightSchedule } from '../schedule/schedule.js';
+import { shiftDateKey } from '../ledger/ledger.js';
 import { pickInterrogationQuestions } from '../interrogation/interrogation.js';
 import { getSnoozeTierPolicy, validateSnoozeCommitment } from '../snooze/snooze.js';
 
@@ -39,10 +43,13 @@ export function computeInitialCoolingTotalSec(
   const trackMeta = settings.audio.enableBreathingAudio
     ? COOLING_AUDIO_TRACKS[settings.audio.coolingAudioTrack]
     : undefined;
+  const trackDurationSec = settings.audio.enableBreathingAudio
+    ? resolveCoolingTrackDurationSec(settings.audio.coolingAudioTrack, settings.language)
+    : undefined;
 
   const requiredAudioSec =
-    trackMeta && !trackMeta.loop && trackMeta.durationSec
-      ? Math.round((trackMeta.durationSec + 3) / scale)
+    trackMeta && !trackMeta.loop && trackDurationSec
+      ? Math.round((trackDurationSec + 3) / scale)
       : 0;
   const breatheSec = Math.max(baseBreatheSec, requiredAudioSec);
   return {
@@ -75,14 +82,17 @@ export function adjustCoolingForTrackSwitch(
   const trackMeta = settings.audio.enableBreathingAudio
     ? COOLING_AUDIO_TRACKS[settings.audio.coolingAudioTrack]
     : undefined;
+  const trackDurationSec = settings.audio.enableBreathingAudio
+    ? resolveCoolingTrackDurationSec(settings.audio.coolingAudioTrack, settings.language)
+    : undefined;
 
   const elapsedSec = Math.max(0, Math.floor((now - startedAt) / 1000));
   const inBreathe = elapsedSec >= unloadSec;
 
   let nextEndsAt: number;
-  if (trackMeta && !trackMeta.loop && trackMeta.durationSec) {
+  if (trackMeta && !trackMeta.loop && trackDurationSec) {
     // 非循环语音会从头播放：若已在呼吸阶段，则从此刻算完整播完；若仍在卸载阶段，则从卸载结束算完整播完
-    const audioFullMs = Math.round((trackMeta.durationSec + 3) / scale) * 1000;
+    const audioFullMs = Math.round((trackDurationSec + 3) / scale) * 1000;
     const anchorStart = inBreathe ? now : startedAt + unloadSec * 1000;
     nextEndsAt = Math.max(startedAt + baseTotalSec * 1000, anchorStart + audioFullMs);
   } else {
@@ -197,20 +207,33 @@ export function tickNightSession(
   const previousPhase = session.phase;
   let next: NightSession = session;
 
+  // 若上一晚停留在 MORNING_SETTLEMENT 未点“收入账本”：
+  // 1) 一旦进入新夜晚的睡前 30m 预警窗口，或已跨过超过 1 天，必须自动切换为今日新会话，绝不阻塞今晚早睡门禁
+  if (!session.isSimulation && session.phase === 'MORNING_SETTLEMENT') {
+    const sched = resolveNightSchedule(settings, now);
+    const nextDayAfterSettled = shiftDateKey(session.nightKey, 1);
+    if (
+      sched.nightKey !== session.nightKey &&
+      (now >= sched.warn30mAt || sched.nightKey > nextDayAfterSettled)
+    ) {
+      next = createFreshSession(settings, now);
+    }
+  }
+
   // 若在 IDLE / WARN 阶段且不是演练模式，实时与当前设置同步计划时间
   if (
-    !session.isSimulation &&
-    (session.phase === 'IDLE' ||
-      session.phase === 'WARN_30M' ||
-      session.phase === 'WARN_10M' ||
-      session.phase === 'WARN_5M')
+    !next.isSimulation &&
+    (next.phase === 'IDLE' ||
+      next.phase === 'WARN_30M' ||
+      next.phase === 'WARN_10M' ||
+      next.phase === 'WARN_5M')
   ) {
     const sched = resolveNightSchedule(settings, now);
-    if (sched.nightKey !== session.nightKey) {
+    if (sched.nightKey !== next.nightKey) {
       next = createFreshSession(settings, now);
-    } else if (session.phase === 'IDLE') {
+    } else if (next.phase === 'IDLE') {
       next = {
-        ...session,
+        ...next,
         plannedBedtimeAt: sched.bedtimeAt,
         plannedShutdownAt: sched.shutdownAt,
       };
@@ -310,6 +333,19 @@ export function skipCoolingUnload(
     unloadSkipped: true,
     coolingStartedAt: now,
     coolingEndsAt,
+  };
+}
+
+/**
+ * 已经很困时跳过剩余冷静期引导，直接进入晚安着陆态（LOCKED_READY）以执行睡眠/休眠/关机；
+ * 依然处于锁屏态，不可绕过清醒拷问直接回到桌面。
+ */
+export function skipCoolingToReady(session: NightSession): NightSession {
+  if (session.phase !== 'COOLING') return session;
+  return {
+    ...session,
+    phase: 'LOCKED_READY',
+    coolingCompleted: true,
   };
 }
 
